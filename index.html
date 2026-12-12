@@ -230,8 +230,12 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .kv:last-child{border-bottom:0}
 .kv .k{color:#5b6f8c}
 .kv .v{font-weight:700;font-variant-numeric:tabular-nums}
-.seg{display:flex;gap:6px;background:#f1f5fb;border-radius:11px;padding:4px}
-.seg button{flex:1;border:0;background:transparent;padding:9px 4px;border-radius:8px;font-weight:700;font-size:13px;color:#5b6f8c}
+/* six currencies in english need two rows inside the card: wrap, and let every
+   button shrink instead of pushing the last one past the edge */
+.seg{display:flex;flex-wrap:wrap;gap:6px;background:#f1f5fb;border-radius:11px;padding:4px}
+.seg button{flex:1 1 28%;min-width:0;border:0;background:transparent;padding:8px 4px;border-radius:8px;
+  font-weight:700;font-size:12.5px;color:#5b6f8c;white-space:normal;line-height:1.25;overflow-wrap:break-word;
+  display:flex;align-items:center;justify-content:center;min-height:40px}
 .seg button.on{background:#fff;color:#1a73e8;box-shadow:0 1px 3px rgba(21,34,56,.1)}
 
 /* ---------- sheets ---------- */
@@ -489,6 +493,34 @@ input,select,textarea{font-family:inherit;font-size:16px}
   .sheetfoot .btn{padding:10px 14px}
   /* the add button floats over the corner: keep the section title out from under it */
   .sec{padding-inline-start:56px}
+  /* a phone on its side has room for barely 300px of content: the header, the totals and
+     the pills shrink so the first rows of the list are on screen */
+  .topbar{padding-top:6px;padding-bottom:6px}
+  .topbar h1{font-size:14px}
+  .topbar .sub{display:none}
+  .topbar .shop{width:28px;height:28px;border-radius:9px}
+  .tabs button{padding:6px 2px 5px;font-size:13px}
+  .content{padding-top:6px}
+  /* the totals card becomes one strip: chips on one side, the two amounts on the other */
+  .totals{display:flex;align-items:center;gap:10px;padding:6px 8px;margin-bottom:6px}
+  .totals .ccy{margin:0;flex:0 1 auto;flex-wrap:nowrap;overflow:hidden}
+  .totals .totrow{flex:1;justify-content:flex-end;gap:16px}
+  .totals .tot{flex:0 0 auto;display:flex;align-items:baseline;gap:6px;text-align:end}
+  .totals .divider{margin:0}
+  .totals .amt{font-size:14px}
+  .totals .lbl{font-size:10.5px;margin:0;display:inline}
+  .ccy{margin-bottom:6px}
+  .ccy button{padding:4px 9px;font-size:11px}
+  .pills{margin-bottom:6px}
+  .pills button{padding:6px;font-size:12px}
+  .sec{margin:6px 4px 4px}
+  .sec h2{font-size:13px}
+  .toolbar{margin-bottom:5px}
+  .searchbox{padding:5px 10px}
+  .chipbtn{padding:6px 9px;font-size:11.5px}
+  .circle{width:30px;height:30px}
+  .row{padding:9px 12px}
+  .row .avatar{width:34px;height:34px}
 }
 
 </style>
@@ -1116,7 +1148,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.7',
+    version: '2.8',
     /* true in the browser (PWA) build: native-web.js sets window.__KONNASH_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -1354,7 +1386,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     locked: false, pinBuf: '', pinMode: 'unlock', pinFirst: '', pinError: '',
     report: null, hide: false, sort: 'balance', collect: false, archive: false, entryId: null,
     ccy: 'EGP', archKind: 'debts', exporting: false,
-    month: 'all', cq: '', select: false, picked: {}, closingId: null, padMem: 0
+    month: 'all', cq: '', select: false, picked: {}, closingId: null, padMem: 0, histDepth: 0
   };
 
   K.t = function (k, vars) {
@@ -1551,7 +1583,9 @@ input,select,textarea{font-family:inherit;font-size:16px}
   K.months = function () {
     var seen = {};
     S.data.cash.forEach(function (c) { if (c.date) { seen[String(c.date).slice(0, 7)] = 1; } });
-    S.data.entries.forEach(function (e) { if (e.date) { seen[String(e.date).slice(0, 7)] = 1; } });
+    S.data.entries.forEach(function (e) {
+      if (e.date && !K.isArchived(e)) { seen[String(e.date).slice(0, 7)] = 1; }
+    });
     return Object.keys(seen).sort().reverse();
   };
   K.isArchived = function (x) { return !!(x && x.archived); };
@@ -1730,7 +1764,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
   };
   K.lastDate = function (p) {
     var last = p.created || '';
-    K.entriesOf(p.id).forEach(function (e) { if ((e.date || '') > last) { last = e.date || ''; } });
+    K.entriesLive(p.id).forEach(function (e) { if ((e.date || '') > last) { last = e.date || ''; } });
     return last;
   };
   K.ccyActive = function (kind) {
@@ -1869,7 +1903,23 @@ input,select,textarea{font-family:inherit;font-size:16px}
   };
   K.pushHistory = function () {
     if (!window.history || !window.history.pushState) { return; }
-    try { window.history.pushState(K.histState(), ''); } catch (e) { }
+    try { window.history.pushState(K.histState(), ''); S.histDepth = (S.histDepth || 0) + 1; } catch (e) { }
+  };
+  /* the back chevron inside the app: a real history step when there is one, so the browser
+     history never fills up with screens the user already left */
+  K.goBack = function (fallback) {
+    if ((S.histDepth || 0) > 0 && window.history && window.history.back) {
+      window.history.back();
+      return;
+    }
+    var st = {
+      v: fallback || 'debts', tab: S.tab, partyId: S.partyId, entryId: S.entryId,
+      archKind: S.archKind, closingId: S.closingId
+    };
+    if (window.history && window.history.replaceState) {
+      try { window.history.replaceState(st, ''); } catch (e) { }
+    }
+    K.applyHist(st);
   };
   K.applyHist = function (st) {
     S.view = st.v;
@@ -2037,6 +2087,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
         if (!ev.state) { K.pushHistory(); }
         return;
       }
+      S.histDepth = Math.max(0, (S.histDepth || 0) - 1);
       var st = ev.state;
       if (!st || !st.v) {
         if (S.view !== 'debts') { K.applyHist({ v: 'debts', tab: S.tab }); }
@@ -2335,7 +2386,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     if (!p) { return { top: storeTop(K.t('debtsBook')), body: '', nav: false }; }
     var cur = p.cur || 'EGP';
     var bal = K.partyBalance(p);
-    var entries = K.entriesOf(p.id).filter(function (e) { return !K.isArchived(e); })
+    var entries = K.entriesLive(p.id)
       .sort(function (a, b) {
         if (a.date === b.date) { return (a.ts || 0) - (b.ts || 0); }
         return a.date < b.date ? -1 : 1;
@@ -2417,7 +2468,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var p = K.party(e.pid);
     var cur = (p && p.cur) || 'EGP';
     var pay = e.type === 'payment';
-    var ents = K.entriesOf(e.pid).slice().sort(function (a, b) {
+    var ents = K.entriesLive(e.pid).sort(function (a, b) {
       if (a.date === b.date) { return (a.ts || 0) - (b.ts || 0); }
       return a.date < b.date ? -1 : 1;
     });
@@ -2968,11 +3019,12 @@ input,select,textarea{font-family:inherit;font-size:16px}
     S.q = ''; S.cq = ''; S.select = false; S.picked = {};
     K.go(el.getAttribute('data-view'));
   };
-  A['back'] = function () { K.closeSheet(); S.q = ''; S.select = false; S.picked = {}; K.go('debts'); };
-  A['back-settings'] = function () { K.closeSheet(); K.go('settings'); };
-  A['back-party'] = function () { K.closeSheet(); K.go('party', { partyId: S.partyId }); };
-  A['back-archive'] = function () { K.go(S.archKind === 'cash' ? 'cash' : 'debts'); };
-  A['back-closing'] = function () { S.archKind = 'cash'; K.go('archive'); };
+  /* every back chevron steps the history back instead of pushing a new screen */
+  A['back'] = function () { K.closeSheet(); S.q = ''; S.select = false; S.picked = {}; K.goBack('debts'); };
+  A['back-settings'] = function () { K.closeSheet(); K.goBack('settings'); };
+  A['back-party'] = function () { K.closeSheet(); K.goBack('party'); };
+  A['back-archive'] = function () { K.goBack(S.archKind === 'cash' ? 'cash' : 'debts'); };
+  A['back-closing'] = function () { S.archKind = 'cash'; K.goBack('archive'); };
 
   A['tab'] = function (el) {
     S.tab = el.getAttribute('data-v');
@@ -4047,7 +4099,9 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var p = K.party(pid);
     if (!p) { return null; }
     var cur = p.cur || 'EGP';
-    var entries = K.entriesOf(p.id).slice().sort(function (a, b) {
+    /* the statement is the document the customer receives: it must read the same live
+       movements the balance does, never the archived ones */
+    var entries = K.entriesLive(p.id).slice().sort(function (a, b) {
       if (a.date === b.date) { return (a.ts || 0) - (b.ts || 0); }
       return a.date < b.date ? -1 : 1;
     });
