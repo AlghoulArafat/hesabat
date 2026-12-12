@@ -134,6 +134,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
 }
 .fab:active{transform:scale(.97)}
 .fab.nonav{bottom:calc(18px + env(safe-area-inset-bottom))}
+/* a screen that has a bottom action bar keeps the fab above it, never on top of it */
+.fab.withbar{bottom:calc(150px + env(safe-area-inset-bottom))}
 
 /* ---------- bottom nav ---------- */
 .nav{
@@ -383,6 +385,10 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .curline .csym{min-width:26px;color:#5b6f8c;font-weight:800}
 .curblock{margin-top:12px;border-top:1px solid #eef3fb;padding-top:10px}
 .curblock .curlbl{font-size:11.5px;color:#8fa0bd;font-weight:800;margin-bottom:6px}
+/* three boxes per currency: the label sits on its own line, never glued to the number */
+.curblock .tot{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.curblock .lbl{font-size:11px;color:#7c8dab;display:block}
+.curblock .amt{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;display:block;white-space:nowrap}
 
 /* ---------- amount keypad (calculator) ---------- */
 .padwrap{margin:8px 0 6px;direction:ltr}
@@ -392,10 +398,12 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .padmem{display:none;align-items:center;justify-content:center;min-width:28px;height:24px;border-radius:9px;
   background:#e8f0fe;color:#1a73e8;border:1px solid #d7e6fd;font-size:11.5px;font-weight:800;padding:0 6px}
 .padmem.on{display:inline-flex}
-/* LTR on purpose: the key order is the reference image's, in Arabic and English alike */
-.pad{display:grid;grid-template-columns:repeat(24,1fr);gap:6px;direction:ltr}
+/* LTR on purpose: the key order is the reference image's, in Arabic and English alike.
+   minmax(0,1fr) + min-width:0: a grid item refuses to shrink below its text by default,
+   which is what pushed the last columns off a 320px screen. */
+.pad{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:6px;direction:ltr}
 .pad button{border:1px solid #dbe7fa;background:#fff;color:#0f2747;border-radius:12px;font-size:19px;
-  font-weight:700;min-height:50px;padding:6px 0;display:flex;align-items:center;justify-content:center;
+  font-weight:700;min-height:50px;padding:6px 0;min-width:0;display:flex;align-items:center;justify-content:center;
   line-height:1;font-variant-numeric:tabular-nums}
 .pad button:active{background:#f1f6ff}
 .pad button.fn{background:#e8f0fe;color:#1a73e8;border-color:#d7e6fd}
@@ -408,7 +416,17 @@ input,select,textarea{font-family:inherit;font-size:16px}
 /* ---------- fixed save bar on the amount forms (1.9) ----------
    the sheet is a column: the form body scrolls, the save bar keeps its own space at the
    bottom of the screen, so it is always visible and never covers a keypad key. */
-.sheet.hasfoot{padding-bottom:0;overflow:hidden;display:flex;flex-direction:column}
+.sheet.hasfoot{padding-bottom:0;overflow:hidden;display:flex;flex-direction:column;height:100vh;max-height:100vh}
+/* the new-account form carries two more fields than the others (name + phone): they pair
+   up two by two, so the whole keypad and the save bar are on screen when the sheet opens */
+.sheet.hasfoot form.partyform .formbody{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-content:start}
+.sheet.hasfoot form.partyform .formbody>.padwrap,
+.sheet.hasfoot form.partyform .formbody>.hint,
+.sheet.hasfoot form.partyform .formbody>.btn-row{grid-column:1 / -1}
+.sheet.hasfoot form.partyform .field{margin-bottom:7px}
+.sheet.hasfoot form.partyform .field label{margin-bottom:3px}
+.sheet.hasfoot form.partyform .field textarea{min-height:48px}
+.sheet.hasfoot form.partyform .pad button{min-height:44px}
 .sheet.hasfoot>form{display:flex;flex-direction:column;flex:1;min-height:0}
 .formbody{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
 .sheetfoot{
@@ -420,6 +438,58 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .sheetfoot .btn{width:auto;margin:0;padding:14px 16px}
 .sheetfoot .btn.primary{flex:1}
 .sheetfoot .footcancel{flex:0 0 auto;padding:14px 18px;background:#f8fbff;border-color:#dbe7fa;color:#1a73e8}
+
+/* ---------- small screens: 320px ---------- */
+@media (max-width:360px){
+  .pad{gap:4px}
+  .pad button{font-size:16px;min-height:38px;padding:3px 0;border-radius:10px}
+  .sheet.hasfoot .field{margin-bottom:7px}
+  .sheet.hasfoot .field label{margin-bottom:3px}
+  .sheet.hasfoot .field input,.sheet.hasfoot .field select,.sheet.hasfoot .field textarea{padding:9px 10px}
+  .sheet.hasfoot .field textarea{min-height:42px}
+  .pad button.ac,.pad button.mm{font-size:13px}
+  .sheet{padding-left:12px;padding-right:12px}
+  .sheetfoot{margin:0 -12px;padding-left:12px;padding-right:12px}
+  .actionbar{padding-left:8px;padding-right:8px;gap:7px}
+  .actionbar button{font-size:13.5px;padding:12px 6px}
+  .ccy button{padding:5px 8px;font-size:11.5px}
+  .toolbar{gap:6px}
+  .chipbtn{max-width:104px;padding:8px 9px;font-size:11.5px}
+}
+
+/* ---------- landscape / short screens ----------
+   the phone is on its side: the sheet uses the whole height, the fields pair up in two
+   columns and the keypad shrinks, so the pad and the save bar are both on screen. */
+@media (orientation:landscape) and (max-height:560px){
+  .content{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
+  .fab{bottom:calc(70px + env(safe-area-inset-bottom))}
+  .fab.withbar{bottom:calc(140px + env(safe-area-inset-bottom))}
+  /* on its side there is no room for a wide pill: the add button keeps its icon only */
+  .fab{padding:12px 13px}
+  .fab>span{display:none}
+  .sheet{max-height:100vh;border-radius:14px 14px 0 0;padding-top:8px}
+  .sheet.hasfoot{height:100vh}
+  .sheet .grab{display:none}
+  .sheet h2{font-size:14px;margin-bottom:8px}
+  .sheet .field{margin-bottom:7px}
+  .field label{font-size:11.5px;margin-bottom:3px}
+  .field input,.field select,.field textarea{padding:8px 10px;font-size:14px}
+  .field textarea{min-height:40px}
+  /* fields down the first column, the keypad beside them: both are on screen at once */
+  .sheet.hasfoot .formbody{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-content:start}
+  .sheet.hasfoot .formbody>.padwrap{grid-column:2;grid-row:1 / span 9;margin:0;align-self:start}
+  .sheet.hasfoot .formbody>.field,
+  .sheet.hasfoot .formbody>.hint,
+  .sheet.hasfoot .formbody>.btn-row{grid-column:1}
+  .pad{gap:3px}
+  .pad button{min-height:32px;font-size:15px;padding:3px 0}
+  .padbar{min-height:18px;margin-bottom:4px}
+  .padwrap{margin:4px 0 2px}
+  .sheetfoot{padding-top:6px;padding-bottom:6px}
+  .sheetfoot .btn{padding:10px 14px}
+  /* the add button floats over the corner: keep the section title out from under it */
+  .sec{padding-inline-start:56px}
+}
 
 </style>
 </head>
@@ -444,6 +514,9 @@ input,select,textarea{font-family:inherit;font-size:16px}
  */
 (function () {
   'use strict';
+
+  /* the UI asks K.APP.web: the browser build must not talk about Drive or "this phone" */
+  window.__KONNASH_WEB = true;
 
   var KEY = {
     data: 'konnash.data',
@@ -877,6 +950,22 @@ input,select,textarea{font-family:inherit;font-size:16px}
       .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
   }
 
+  /* a date cell carries its Excel serial number (days since 1899-12-30), so the file
+     sorts and filters as a date instead of as text */
+  function dateSerial(iso) {
+    var p = String(iso || '').split('-');
+    if (p.length !== 3) { return 0; }
+    var ms = Date.UTC(+p[0], +p[1] - 1, +p[2]);
+    return isFinite(ms) ? Math.round(ms / 86400000) + 25569 : 0;
+  }
+  var STYLE = { date: 2, money: 3, money3: 4 };
+
+  function cellText(v) {
+    if (v === null || v === undefined) { return ''; }
+    if (typeof v === 'object') { return v.t === 'date' ? String(v.v) : String(v.v); }
+    return String(v);
+  }
+
   function colName(n) {
     var s = '';
     n = n + 1;
@@ -897,7 +986,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var r, c;
     for (r = 0; r < rows.length; r++) {
       for (c = 0; c < rows[r].length; c++) {
-        var len = String(rows[r][c] == null ? '' : rows[r][c]).length;
+        var len = cellText(rows[r][c]).length;
         widths[c] = Math.min(48, Math.max(widths[c] || 10, len + 3));
       }
     }
@@ -916,7 +1005,11 @@ input,select,textarea{font-family:inherit;font-size:16px}
         if (v === null || v === undefined || v === '') { continue; }
         var ref = colName(c) + (r + 1);
         var bold = (r === 0 && rows.length > 1) ? ' s="1"' : '';
-        if (typeof v === 'number' && isFinite(v)) {
+        if (v && typeof v === 'object' && v.t) {
+          var num = v.t === 'date' ? dateSerial(v.v) : (Number(v.v) || 0);
+          var st = STYLE[v.t] || 0;
+          out.push('<c r="' + ref + '" s="' + st + '"><v>' + num + '</v></c>');
+        } else if (typeof v === 'number' && isFinite(v)) {
           out.push('<c r="' + ref + '"' + bold + '><v>' + v + '</v></c>');
         } else {
           out.push('<c r="' + ref + '" t="inlineStr"' + bold + '><is><t xml:space="preserve">' + esc(v) + '</t></is></c>');
@@ -957,12 +1050,20 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
     var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<numFmts count="3">' +
+      '<numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd"/>' +
+      '<numFmt numFmtId="165" formatCode="#,##0.00"/>' +
+      '<numFmt numFmtId="166" formatCode="#,##0.000"/>' +
+      '</numFmts>' +
       '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
       '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
       '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
       '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-      '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-      '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+      '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+      '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+      '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+      '<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>' +
       '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
       '</styleSheet>';
 
@@ -1003,23 +1104,27 @@ input,select,textarea{font-family:inherit;font-size:16px}
   K.N = window.Native || null;
 
   K.CUR = [
-    { code: 'EGP', sym: 'ج.م', ar: 'جنيه مصري', en: 'Egyptian Pound', dec: 2 },
-    { code: 'USD', sym: '$', ar: 'دولار أمريكي', en: 'US Dollar', dec: 2 },
-    { code: 'EUR', sym: '\u20AC', ar: 'يورو', en: 'Euro', dec: 2 },
-    { code: 'ILS', sym: '\u20AA', ar: 'شيكل', en: 'Shekel', dec: 2 },
-    { code: 'JOD', sym: '\u062F.\u0623', ar: '\u0627\u0644\u062F\u064A\u0646\u0627\u0631 \u0627\u0644\u0623\u0631\u062F\u0646\u064A', en: 'Jordanian Dinar', dec: 3 },
+    /* symAr / symEn: the symbol follows the language, so an English screen never shows ج.م or د.أ */
+    { code: 'EGP', sym: 'ج.م', symEn: 'EGP', ar: 'جنيه مصري', en: 'Egyptian Pound', dec: 2 },
+    { code: 'USD', sym: '$', symEn: '$', ar: 'دولار أمريكي', en: 'US Dollar', dec: 2 },
+    { code: 'EUR', sym: '\u20AC', symEn: '\u20AC', ar: 'يورو', en: 'Euro', dec: 2 },
+    { code: 'ILS', sym: '\u20AA', symEn: '\u20AA', ar: 'شيكل', en: 'Shekel', dec: 2 },
+    { code: 'JOD', sym: '\u062F.\u0623', symEn: 'JOD', ar: '\u0627\u0644\u062F\u064A\u0646\u0627\u0631 \u0627\u0644\u0623\u0631\u062F\u0646\u064A', en: 'Jordanian Dinar', dec: 3 },
     /* grams of gold: debts book only, 3 decimals, never added to any currency */
-    { code: 'GOLD', sym: 'g', symAr: '\u062C\u0631\u0627\u0645', ar: 'ذهب (جرام)', en: 'Gold (g)', dec: 3, debts: 1 }
+    { code: 'GOLD', sym: 'g', symAr: '\u062C\u0631\u0627\u0645', symEn: 'g', ar: 'ذهب (جرام)', en: 'Gold (g)', dec: 3, debts: 1 }
   ];
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.6',
+    version: '2.7',
+    /* true in the browser (PWA) build: native-web.js sets window.__KONNASH_WEB */
+    web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
     devEn: 'Arafat Alghoul',
     /* filled by local.js in the Android build only; the public web build leaves it empty */
     phone: ''
   };
+  K.APP.web = !!window.__KONNASH_WEB;
 
   K.T = {
     ar: {
@@ -1115,7 +1220,22 @@ input,select,textarea{font-family:inherit;font-size:16px}
       archivedAccounts: 'الحسابات المؤرشفة', noArchivedAccounts: 'لا توجد حسابات مؤرشفة',
       archiveAccountsDone: 'تمت أرشفة الحسابات', deleteAccountsText: 'سيتم حذف الحسابات المحددة وكل حركاتها نهائيًا. متابعة؟',
       accountsDeleted: 'تم حذف الحسابات', accountsN: 'حساب', entriesN: 'حركة',
-      restoreAccount: 'إرجاع الحساب', accountRestored: 'تم إرجاع الحساب'
+      restoreAccount: 'إرجاع الحساب', accountRestored: 'تم إرجاع الحساب',
+      requiredAmount: 'اكتب مبلغ أكبر من صفر',
+      state: 'الحالة',
+      periodLabel: 'الفترة',
+      duplicateName: 'فيه حساب تاني بنفس الاسم',
+      duplicateText: 'في حساب بنفس الاسم في نفس القائمة. لو كملت هيبقى فيه اتنين بنفس الاسم. تحب تكمل؟',
+      continueAnyway: 'كمل الحفظ',
+      confirmRestoreTitle: 'استرجاع من ملف',
+      confirmRestoreText: 'هيتم استبدال كل البيانات الحالية باللي في الملف. الخطوة دي مش بترجع بالزرار — فيه «استرجاع النسخة السابقة» لآخر حفظ. تحب تكمل؟',
+      confirmRestoreYes: 'استبدل البيانات',
+      cashDeleteTitle: 'حذف الحركة',
+      backupFile: 'تنزيل نسخة احتياطية',
+      backupFileHint: 'الملف هيتنزّل في مجلد التنزيلات على جهازك',
+      dataBrowser: 'البيانات محفوظة في المتصفح',
+      webWarn: 'البيانات محفوظة في ذاكرة المتصفح. مسح بيانات الموقع بيمسح كل حاجة، فنزّل نسخة احتياطية كل فترة.',
+      copyRestore: 'إرجاع نسخة سابقة'
     },
     en: {
       appName: 'Account Ledger',
@@ -1210,7 +1330,22 @@ input,select,textarea{font-family:inherit;font-size:16px}
       archivedAccounts: 'Archived accounts', noArchivedAccounts: 'No archived accounts',
       archiveAccountsDone: 'Accounts archived', deleteAccountsText: 'The selected accounts and every one of their movements will be deleted permanently. Continue?',
       accountsDeleted: 'Accounts deleted', accountsN: 'accounts', entriesN: 'movements',
-      restoreAccount: 'Restore the account', accountRestored: 'Account restored'
+      restoreAccount: 'Restore the account', accountRestored: 'Account restored',
+      requiredAmount: 'Enter an amount bigger than zero',
+      state: 'State',
+      periodLabel: 'Period',
+      duplicateName: 'Another account has the same name',
+      duplicateText: 'An account with the same name already exists in this list. Continuing adds a second one with the same name. Continue?',
+      continueAnyway: 'Save anyway',
+      confirmRestoreTitle: 'Restore from a file',
+      confirmRestoreText: 'Every current record will be replaced by the file. This cannot be undone from the button, only with "Restore previous version" (one save back). Continue?',
+      confirmRestoreYes: 'Replace the data',
+      cashDeleteTitle: 'Delete the movement',
+      backupFile: 'Download a backup file',
+      backupFileHint: 'The file lands in your downloads folder',
+      dataBrowser: 'Data is saved in this browser',
+      webWarn: 'The data lives in the browser storage. Clearing the site data erases everything, so download a backup now and then.',
+      copyRestore: 'Restore a previous copy'
     }
   };
 
@@ -1352,10 +1487,17 @@ input,select,textarea{font-family:inherit;font-size:16px}
     return (S.lang === 'ar' ? MONTHS_AR : MONTHS_EN)[mi] || '';
   };
   /* "اليوم ساعة 17:17" / "أمس ساعة 09:10" / "5 أكتوبر ساعة 18:18" */
+  /* a date that has not happened yet is shown as itself, never as "today" */
+  K.fullDate = function (iso) {
+    var p = String(iso || '').split('-');
+    if (p.length !== 3) { return String(iso || ''); }
+    return (+p[2]) + ' ' + K.monthName(iso) + ' ' + p[0];
+  };
   K.when = function (iso, ts) {
     var d = K.dayDiff(iso);
     var time = K.hhmm(ts);
-    if (d <= 0) { return K.t('today') + ' ' + K.t('atTime') + ' ' + time; }
+    if (d < 0) { return K.fullDate(iso); }
+    if (d === 0) { return K.t('today') + ' ' + K.t('atTime') + ' ' + time; }
     if (d === 1) { return K.t('yesterday') + ' ' + K.t('atTime') + ' ' + time; }
     var p = String(iso).split('-');
     var day = p[2] ? String(+p[2]) : '';
@@ -1364,7 +1506,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
   /* "منذ 3 أيام" / "اليوم" */
   K.since = function (iso) {
     var d = K.dayDiff(iso);
-    if (d <= 0) { return K.t('today'); }
+    if (d < 0) { return K.fullDate(iso); }
+    if (d === 0) { return K.t('today'); }
     if (d === 1) { return K.t('agoDay'); }
     if (d < 60) { return K.t('agoDays', { n: d }); }
     var p = String(iso).split('-');
@@ -1372,7 +1515,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
   };
   K.dayLabel = function (iso) {
     var d = K.dayDiff(iso);
-    if (d <= 0) { return K.t('today'); }
+    if (d < 0) { return K.fullDate(iso); }
+    if (d === 0) { return K.t('today'); }
     if (d === 1) { return K.t('yesterday'); }
     var p = String(iso).split('-');
     return (p[2] ? String(+p[2]) : '') + ' ' + K.monthName(iso) + ' ' + p[0];
@@ -1411,6 +1555,18 @@ input,select,textarea{font-family:inherit;font-size:16px}
     return Object.keys(seen).sort().reverse();
   };
   K.isArchived = function (x) { return !!(x && x.archived); };
+  /* the month / date-range filter that is on screen right now */
+  K.monthMatches = function (date) {
+    if (S.month === 'range') {
+      var d = String(date || '');
+      if (S.from && d < S.from) { return false; }
+      if (S.to && d > S.to) { return false; }
+      return true;
+    }
+    if (!S.month || S.month === 'all') { return true; }
+    return String(date || '').slice(0, 7) === S.month;
+  };
+  K.filtering = function () { return !!(S.month && S.month !== 'all'); };
 
   /* Arabic-Indic / Persian digits -> ASCII, then parse */
   K.parseNum = function (v, dec) {
@@ -1557,8 +1713,17 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var used = {};
     var def = S.data.settings.cur || 'EGP';
     if (allow.indexOf(def) >= 0) { used[def] = 1; }
-    S.data.parties.forEach(function (p) { var c = p.cur || 'EGP'; if (allow.indexOf(c) >= 0) { used[c] = 1; } });
-    S.data.cash.forEach(function (c) { var x = c.cur || 'EGP'; if (allow.indexOf(x) >= 0) { used[x] = 1; } });
+    /* an archived account (or a closed/archived movement) must not keep a chip on screen */
+    S.data.parties.forEach(function (p) {
+      if (p.archived) { return; }
+      var c = p.cur || 'EGP';
+      if (allow.indexOf(c) >= 0) { used[c] = 1; }
+    });
+    S.data.cash.forEach(function (c) {
+      if (c.archived || c.closingId) { return; }
+      var x = c.cur || 'EGP';
+      if (allow.indexOf(x) >= 0) { used[x] = 1; }
+    });
     var out = allow.filter(function (c) { return used[c]; });
     if (!out.length) { out = [allow.indexOf(def) >= 0 ? def : allow[0]]; }
     return out;
@@ -1622,30 +1787,36 @@ input,select,textarea{font-family:inherit;font-size:16px}
   K.entriesOf = function (pid) {
     return S.data.entries.filter(function (e) { return e.pid === pid; });
   };
-  K.partyBalance = function (p) {
+  /* the movements that still count: an archived movement is out of every balance,
+     every total, every report - exactly like an archived account */
+  K.entriesLive = function (pid) {
+    return S.data.entries.filter(function (e) { return e.pid === pid && !K.isArchived(e); });
+  };
+  K.partyBalance = function (p, inRange) {
     var b = 0;
-    K.entriesOf(p.id).forEach(function (e) {
+    K.entriesLive(p.id).forEach(function (e) {
+      if (inRange && !K.monthMatches(e.date)) { return; }
       b += (e.type === 'payment' ? -1 : 1) * (Number(e.amount) || 0);
     });
     return Math.round(b * 1000) / 1000;
   };
-  K.kindTotals = function (kind) {
+  K.kindTotals = function (kind, inRange) {
     var out = {};
     S.data.parties.forEach(function (p) {
-      if (p.kind !== kind) { return; }
+      if (p.kind !== kind || p.archived) { return; }
       var c = p.cur || 'EGP';
-      out[c] = (out[c] || 0) + K.partyBalance(p);
+      out[c] = (out[c] || 0) + K.partyBalance(p, inRange);
     });
     return out;
   };
   /* one list's own balances: what it is owed and what it owes, per currency */
-  K.kindSplit = function (kind) {
+  K.kindSplit = function (kind, inRange) {
     var out = {};
     S.data.parties.forEach(function (p) {
       if (p.kind !== kind || p.archived) { return; }
       var c = p.cur || 'EGP';
       if (!out[c]) { out[c] = { pos: 0, neg: 0 }; }
-      var b = K.partyBalance(p);
+      var b = K.partyBalance(p, inRange);
       if (b > 0.004) { out[c].pos += b; } else if (b < -0.004) { out[c].neg += -b; }
     });
     return out;
@@ -1671,6 +1842,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
   K.toast = function (msg, isErr) {
     var root = document.getElementById('toast-root');
     if (!root) { return; }
+    /* one toast at a time: a second save replaces the first instead of stacking on it */
+    root.innerHTML = '';
     var el = document.createElement('div');
     el.className = 'toast' + (isErr ? ' err' : '');
     el.textContent = msg;
@@ -1686,6 +1859,31 @@ input,select,textarea{font-family:inherit;font-size:16px}
   };
   K.closeSheet = function () { document.getElementById('sheet-root').innerHTML = ''; };
 
+  /* one history entry per screen, so the browser (or the PWA) back button steps back
+     inside the app instead of closing it */
+  K.histState = function () {
+    return {
+      v: S.view, tab: S.tab, partyId: S.partyId, entryId: S.entryId,
+      archKind: S.archKind, closingId: S.closingId
+    };
+  };
+  K.pushHistory = function () {
+    if (!window.history || !window.history.pushState) { return; }
+    try { window.history.pushState(K.histState(), ''); } catch (e) { }
+  };
+  K.applyHist = function (st) {
+    S.view = st.v;
+    S.tab = st.tab || S.tab;
+    S.partyId = st.partyId;
+    S.entryId = st.entryId;
+    S.archKind = st.archKind || 'debts';
+    S.closingId = st.closingId;
+    S.select = false; S.picked = {};
+    K.closeSheet();
+    window.scrollTo(0, 0);
+    K.render();
+  };
+
   K.go = function (view, opts) {
     opts = opts || {};
     S.view = view;
@@ -1695,6 +1893,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     if (opts.resetSearch) { S.q = ''; }
     window.scrollTo(0, 0);
     K.render();
+    if (!opts.noPush) { K.pushHistory(); }
   };
 
   var NAV = [
@@ -1721,7 +1920,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
     }
     var top = '<div class="topbar">' + (v.top || ((v.left || '') + (v.titleHtml || '') + (v.right || ''))) + '</div>';
     var bar = v.actionbar || '';
-    var fab = v.fab ? '<button class="fab' + (v.nav === false ? ' nonav' : '') + '" data-act="' + v.fab.act + '"' +
+    var fab = v.fab ? '<button class="fab' + (v.nav === false ? ' nonav' : '') + (bar ? ' withbar' : '') +
+      '" data-act="' + v.fab.act + '"' +
       (v.fab.attrs || '') + '>' + K.ic(v.fab.icon || 'plus', 18) + '<span>' + K.esc(v.fab.label || '') + '</span></button>' : '';
     app.innerHTML = top + (v.tabs || '') +
       '<div class="content' + (v.nav === false ? ' nonav' : '') + (bar ? ' withbar' : '') + '">' + v.body + '</div>' +
@@ -1732,7 +1932,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
   /* ---------- lock ---------- */
   K.viewLock = function () {
     var n = S.pinBuf.length;
-    var total = Math.max(4, n), dots = '';
+    var want = Number(S.data && S.data.settings && S.data.settings.pinLen) || 0;
+    var total = Math.max(want || 4, n), dots = '';
     for (var i = 0; i < total; i++) { dots += '<i class="' + (i < n ? 'on' : '') + '"></i>'; }
     var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'];
     return '<div class="lock">' +
@@ -1746,17 +1947,38 @@ input,select,textarea{font-family:inherit;font-size:16px}
       '<div class="err">' + K.esc(S.pinError || '') + '</div></div>';
   };
 
+  /* a wrong code always clears the dots and says so, at whatever length the PIN is */
+  K.pinFail = function () {
+    if (K.pinTick) { clearTimeout(K.pinTick); K.pinTick = null; }
+    S.pinBuf = '';
+    S.pinError = K.t('pinWrong');
+    K.render();
+  };
   K.pinKey = function (k) {
+    if (K.pinTick) { clearTimeout(K.pinTick); K.pinTick = null; }
     if (k === '⌫') {
       S.pinBuf = S.pinBuf.slice(0, -1); S.pinError = ''; K.render(); return;
     }
-    if (S.pinBuf.length >= 8) { return; }
+    if (S.pinBuf.length >= 8) { K.pinFail(); return; }
     S.pinBuf += k; S.pinError = '';
-    if (S.pinMode === 'unlock' && S.pinBuf.length >= 4) {
-      if (K.N && K.N.verifyPin(S.pinBuf) === '1') {
+    if (S.pinMode === 'unlock') {
+      var want = Number(S.data.settings.pinLen) || 0;
+      var full = want ? S.pinBuf.length >= want : S.pinBuf.length >= 4;
+      if (K.N && full && K.N.verifyPin(S.pinBuf) === '1') {
+        if (!want) { S.data.settings.pinLen = S.pinBuf.length; K.persist(); }
         S.locked = false; S.pinBuf = ''; K.render(); return;
       }
-      if (S.pinBuf.length >= 6) { S.pinBuf = ''; S.pinError = K.t('pinWrong'); }
+      if (want && S.pinBuf.length >= want) { K.pinFail(); return; }
+      if (S.pinBuf.length >= 8) { K.pinFail(); return; }
+      /* PINs set before 2.7 do not know their own length: a short pause means "done typing" */
+      if (!want && S.pinBuf.length >= 4) {
+        K.pinTick = setTimeout(function () {
+          K.pinTick = null;
+          if (S.pinMode === 'unlock' && S.pinBuf.length >= 4 && K.N && K.N.verifyPin(S.pinBuf) !== '1') {
+            K.pinFail();
+          }
+        }, 1400);
+      }
     }
     K.render();
   };
@@ -1779,6 +2001,9 @@ input,select,textarea{font-family:inherit;font-size:16px}
       if (test.archive) { S.archive = true; }
     }
     K.render();
+    if (window.history && window.history.replaceState) {
+      try { window.history.replaceState(K.histState(), ''); } catch (e) { }
+    }
   };
 
   window.onBridge = function (kind, payload) { if (K.onBridge) { K.onBridge(kind, payload); } };
@@ -1803,6 +2028,41 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
   document.addEventListener('DOMContentLoaded', function () {
     K.boot();
+    /* browser / PWA back: close the open sheet, else walk back a screen */
+    window.addEventListener('popstate', function (ev) {
+      if (S.locked) { return; }
+      var root = document.getElementById('sheet-root');
+      if (root && root.innerHTML !== '') {
+        K.closeSheet();
+        if (!ev.state) { K.pushHistory(); }
+        return;
+      }
+      var st = ev.state;
+      if (!st || !st.v) {
+        if (S.view !== 'debts') { K.applyHist({ v: 'debts', tab: S.tab }); }
+        return;
+      }
+      K.applyHist(st);
+    });
+    /* the amount field stays readonly (no system keyboard), but a hardware keyboard types into it */
+    document.addEventListener('keydown', function (ev) {
+      if (S.locked || ev.ctrlKey || ev.metaKey || ev.altKey) { return; }
+      var amt = document.getElementById('f-amount');
+      if (!amt) { return; }
+      var t = ev.target;
+      if (t && t !== amt && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) { return; }
+      var k = ev.key;
+      if (/^[0-9]$/.test(k)) { K.padKey(k); }
+      else if (k === '.' || k === ',') { K.padKey('.'); }
+      else if (k === '+' || k === '*' || k === '/' || k === '-' || k === '%') {
+        K.padKey(k === '-' ? '\u2212' : (k === '*' ? '\u00D7' : (k === '/' ? '\u00F7' : k)));
+      }
+      else if (k === 'Backspace') { K.padKey('bs'); }
+      else if (k === 'Escape') { K.padKey('ac'); }
+      else if (k === 'Enter') { K.padKey('='); }
+      else { return; }
+      ev.preventDefault();
+    });
     document.addEventListener('click', function (ev) {
       var el = ev.target;
       while (el && el !== document.body && !(el.getAttribute && el.getAttribute('data-act'))) { el = el.parentNode; }
@@ -1879,7 +2139,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     });
     return t;
   }
-  function ccyChips(kind) {
+  function ccyChips(kind, rng) {
     var list = K.ccyList(kind || 'debts');
     var act = K.ccyActive(kind || 'debts');
     if (list.length < 2) { return ''; }
@@ -1889,7 +2149,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
         var t = cashTotalsFor(c);
         bal = t.in - t.out;
       } else {
-        var sp = K.kindSplit(S.tab)[c] || { pos: 0, neg: 0 };
+        var sp = K.kindSplit(S.tab, rng)[c] || { pos: 0, neg: 0 };
         bal = sp.pos - sp.neg;
       }
       return '<button class="' + (c === act ? 'on' : '') + '" data-act="set-ccy" data-v="' + c + '">' +
@@ -1964,7 +2224,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
   /* ---------------- debts book (home) ---------------- */
   K.views.debts = function () {
     var isCust = S.tab === 'customer';
-    var count = S.data.parties.filter(function (p) { return p.kind === S.tab; }).length;
+    /* the counter says how many rows are actually on screen (search + range + collect) */
+    var count = K.filteredParties().length;
     var tabs = '<div class="tabs">' +
       '<button class="' + (isCust ? 'on' : '') + '" data-act="tab" data-v="customer">' + K.t('customers') + '</button>' +
       '<button class="' + (!isCust ? 'on' : '') + '" data-act="tab" data-v="supplier">' + K.t('suppliers') + '</button>' +
@@ -1974,17 +2235,20 @@ input,select,textarea{font-family:inherit;font-size:16px}
       '<button data-act="open-archive" data-kind="debts">' + K.ic('archive', 16) + K.t('archive') + '</button>' +
       '</div>';
     var cur = K.ccyActive('debts');
-    var split = K.kindSplit(S.tab)[cur] || { pos: 0, neg: 0 };
+    var rng = K.filtering();
+    var split = K.kindSplit(S.tab, rng)[cur] || { pos: 0, neg: 0 };
     /* customers: a positive balance is owed to me. suppliers: a positive balance is what I owe them. */
     var mine = isCust ? split.pos : split.neg;
     var onme = isCust ? split.neg : split.pos;
-    var totals = '<div class="totals">' + ccyChips('debts') +
+    var totals = '<div class="totals">' + ccyChips('debts', rng) +
       '<div class="totrow">' +
       '<div class="tot"><span class="lbl">' + K.t('mine') + '</span>' +
       '<span class="amt green">' + K.money(mine, cur) + '</span></div>' +
       '<div class="divider"></div>' +
       '<div class="tot"><span class="lbl">' + K.t('onMe') + '</span>' +
-      '<span class="amt red">' + K.money(onme, cur) + '</span></div></div></div>';
+      '<span class="amt red">' + K.money(onme, cur) + '</span></div></div></div>' +
+      (rng ? '<div class="muted" style="text-align:center;font-size:11.5px;margin:-4px 0 10px">' +
+        K.t('periodLabel') + ': ' + K.esc(K.rangeLabel()) + '</div>' : '');
     var sec = '<div class="sec"><h2>' + K.t(isCust ? 'customersCount' : 'suppliersCount') +
       ' <span>(' + count + ')</span></h2>' +
       (S.select
@@ -2014,6 +2278,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
   K.listBody = function () {
     var isCust = S.tab === 'customer';
+    var rng = K.filtering();
     var list = K.filteredParties();
     if (S.sort === 'name') {
       list.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
@@ -2025,7 +2290,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
       });
     } else {
       list.sort(function (a, b) {
-        var ba = Math.abs(K.partyBalance(a)), bb = Math.abs(K.partyBalance(b));
+        var ba = Math.abs(K.partyBalance(a, rng)), bb = Math.abs(K.partyBalance(b, rng));
         if (ba !== bb) { return bb - ba; }
         return String(a.name).localeCompare(String(b.name));
       });
@@ -2036,10 +2301,11 @@ input,select,textarea{font-family:inherit;font-size:16px}
         (S.q || (S.month && S.month !== 'all') ? '' : '<p class="hint">' + K.t(isCust ? 'hintAddFirst' : 'hintAddFirstSup') + '</p>') + '</div>';
     }
     var rows = list.map(function (p) {
-      var b = K.partyBalance(p);
+      var b = K.partyBalance(p, rng);
       var cur = p.cur || 'EGP';
       var last = '';
-      var ents = K.entriesOf(p.id);
+      var ents = K.entriesLive(p.id);
+      if (rng) { ents = ents.filter(function (e) { return K.monthMatches(e.date); }); }
       if (ents.length) {
         var newest = ents[0];
         ents.forEach(function (e) { if ((e.date || '') > (newest.date || '')) { newest = e; } });
@@ -2192,7 +2458,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
       if (p.kind !== S.tab || p.archived) { return false; }
       if (S.collect && K.partyBalance(p) <= 0.004) { return false; }
       if (S.month && S.month !== 'all') {
-        var has = K.entriesOf(p.id).some(function (e) { return monthMatches(e.date); });
+        var has = K.entriesLive(p.id).some(function (e) { return monthMatches(e.date); });
         if (!has) { return false; }
       }
       if (!S.q) { return true; }
@@ -2208,7 +2474,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
       });
     } else {
       list.sort(function (a, b) {
-        var ba = Math.abs(K.partyBalance(a)), bb = Math.abs(K.partyBalance(b));
+        var ba = Math.abs(K.partyBalance(a, S.month && S.month !== 'all')), bb = Math.abs(K.partyBalance(b, S.month && S.month !== 'all'));
         if (ba !== bb) { return bb - ba; }
         return String(a.name).localeCompare(String(b.name));
       });
@@ -2291,7 +2557,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
       '<button data-act="open-archive" data-kind="cash">' + K.ic('archive', 16) + K.t('archive') + '</button>' +
       '<button data-act="close-txs">' + K.ic('folder', 16) + K.t('closeTxs') + '</button>' +
       '</div>';
-    var open = S.data.cash.filter(function (c) { return !K.isArchived(c) && !c.closingId; }).length;
+    /* the counter is the number of rows under it: currency + range + search */
+    var open = K.visibleCashIds().length;
     var sec = '<div class="sec"><h2>' + K.t('txs') + ' (' + K.esc(K.curSym(cur)) + ') <span>(' + open + ')</span></h2>' +
       (S.select ? selAllBtn(K.visibleCashIds()) : '') +
       (open ? '<button class="tinybtn" data-act="' + (S.select ? 'cancel-select' : 'start-select') + '">' +
@@ -2552,9 +2819,11 @@ input,select,textarea{font-family:inherit;font-size:16px}
       '<div class="t"><div class="n">' + K.t('reports') + '</div><div class="d">PDF · Excel</div></div>' +
       '<span class="v">' + K.ic('back', 16) + '</span></div></div>' +
       '<div class="card"><h3>' + K.t('backup') + '</h3>' +
+      (K.APP.web ? '<div class="hintbox">' + K.ic('cloud', 16) + '<span>' + K.t('webWarn') + '</span></div>' : '') +
       '<div class="setrow" data-act="backup">' +
       '<span class="ic">' + K.ic('cloud', 18) + '</span>' +
-      '<div class="t"><div class="n">' + K.t('backupDrive') + '</div><div class="d">' + K.t('backupHint') + '</div></div></div>' +
+      '<div class="t"><div class="n">' + K.t(K.APP.web ? 'backupFile' : 'backupDrive') + '</div>' +
+      '<div class="d">' + K.t(K.APP.web ? 'backupFileHint' : 'backupHint') + '</div></div></div>' +
       '<div class="setrow" data-act="restore">' +
       '<span class="ic">' + K.ic('download', 18) + '</span>' +
       '<div class="t"><div class="n">' + K.t('restore') + '</div></div></div>' +
@@ -2576,7 +2845,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
     return {
       top: '<div class="who"><div class="txt"><h1>' + K.t('settings') + '</h1>' +
-        '<span class="sub">' + K.t('dataLocal') + '</span></div><span class="shop">' + K.ic('gear', 19) + '</span></div>',
+        '<span class="sub">' + K.t(K.APP.web ? 'dataBrowser' : 'dataLocal') + '</span></div>' +
+        '<span class="shop">' + K.ic('gear', 19) + '</span></div>',
       body: body,
       nav: 'settings'
     };
@@ -2668,6 +2938,26 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var el = document.getElementById(S.view === 'cash' ? 'cash-body' : 'list-body');
     if (el) { el.innerHTML = S.view === 'cash' ? K.cashRows() : K.listBody(); }
   }
+
+  /* one shared confirmation sheet: the dangerous buttons all go through it */
+  var pendingConfirm = null;
+  function confirmSheet(title, text, yesLabel, onYes) {
+    pendingConfirm = onYes;
+    K.sheet('<h2>' + K.esc(title) + '</h2>' +
+      '<p class="muted" style="font-size:13px;margin:0 0 12px;line-height:1.6">' + K.esc(text) + '</p>' +
+      '<button class="btn danger" data-act="confirm-yes">' + K.esc(yesLabel) + '</button>' +
+      '<button class="btn ghost" data-act="confirm-no">' + K.t('cancel') + '</button>');
+  }
+  A['confirm-yes'] = function () {
+    var fn = pendingConfirm;
+    pendingConfirm = null;
+    K.closeSheet();
+    if (fn) { fn(); }
+  };
+  A['confirm-no'] = function () {
+    pendingConfirm = null;
+    K.closeSheet();
+  };
 
   A['sheet-bg'] = function (el, ev) {
     if (ev && ev.target !== el) { return; }
@@ -2776,10 +3066,14 @@ input,select,textarea{font-family:inherit;font-size:16px}
         '<div class="t"><div class="n">' + K.esc(label) + '</div></div>' +
         (on ? '<span class="v green">' + K.ic('check', 18) + '</span>' : '') + '</div>';
     }
+    /* every month that actually has data, newest first (the book already knows them) */
+    var rest = K.months().filter(function (m) { return m !== cur && m !== prev; });
     var html = '<h2>' + K.t('month') + '</h2>' +
       row('all', K.t('allMonths'), !S.month || S.month === 'all') +
       row(cur, K.t('thisMonth') + ' \u00B7 ' + K.monthLabel(cur), S.month === cur) +
       row(prev, K.t('lastMonth') + ' \u00B7 ' + K.monthLabel(prev), S.month === prev) +
+      (rest.length ? '<div class="sec"><h2>' + K.t('month') + '</h2></div>' +
+        rest.map(function (m) { return row(m, K.monthLabel(m), S.month === m); }).join('') : '') +
       '<div class="sec"><h2>' + K.t('pickRange') + '</h2></div>' +
       '<div class="two">' +
       '<div class="field"><label>' + K.t('rangeFrom') + '</label>' +
@@ -3129,7 +3423,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var p = id ? K.party(id) : null;
     var kind = p ? p.kind : (el.getAttribute('data-kind') || S.tab);
     var html = '<h2>' + (p ? K.t('editCustomer') : K.t(kind === 'customer' ? 'newCustomer' : 'newSupplier')) + '</h2>' +
-      '<form data-act="save-party" data-kind="' + kind + '"' + (p ? ' data-id="' + K.esc(p.id) + '"' : '') + '>' +
+      '<form data-act="save-party" class="partyform" data-kind="' + kind + '"' + (p ? ' data-id="' + K.esc(p.id) + '"' : '') + '>' +
       (p ? '' : '<div class="formbody">') +
       '<div class="field"><label>' + K.t('name') + '</label>' +
       '<input id="f-name" type="text" value="' + K.esc(p ? p.name : '') + '" placeholder="' + K.esc(K.t('name_ph')) + '" required></div>' +
@@ -3156,6 +3450,41 @@ input,select,textarea{font-family:inherit;font-size:16px}
     if (!p) { K.focusAmount(); }
   };
 
+  var pendingParty = null;
+  function savePartyNow(o) {
+    if (o.id) {
+      var p0 = K.party(o.id);
+      if (p0) {
+        var cur0 = o.cur;
+        if (p0.cur !== cur0 && K.entriesOf(p0.id).length) {
+          cur0 = p0.cur;
+          K.toast(K.t('currencyLocked'), true);
+        }
+        p0.name = o.name; p0.phone = o.phone; p0.cur = cur0; p0.note = o.note;
+      }
+      saveAndRender(K.t('saved'));
+      return;
+    }
+    var np = { id: K.uid(), kind: o.kind, name: o.name, phone: o.phone, note: o.note, cur: o.cur, created: K.today(), ts: Date.now() };
+    S.data.parties.push(np);
+    var amt = K.amountOf(o.amount);
+    if (amt > 0) {
+      S.data.entries.push({
+        id: K.uid(), pid: np.id, type: 'debt', amount: amt,
+        date: o.date || K.today(), note: K.t('opening'), ts: Date.now()
+      });
+    }
+    S.partyId = np.id;
+    K.persist(); K.closeSheet();
+    K.go('party', { partyId: np.id });
+    K.toast(K.t('saved'));
+  }
+  A['save-party-dup'] = function () {
+    var o = pendingParty;
+    pendingParty = null;
+    K.closeSheet();
+    if (o) { savePartyNow(o); }
+  };
   A['save-party'] = function (form) {
     var name = String(val('f-name') || '').trim();
     if (!name) { K.toast(K.t('required'), true); return; }
@@ -3164,33 +3493,22 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var phone = String(val('f-phone') || '').trim();
     var cur = val('f-cur') || 'EGP';
     var note = String(val('f-note') || '').trim();
-    if (id) {
-      var p = K.party(id);
-      if (p) {
-        if (p.cur !== cur && K.entriesOf(p.id).length) {
-          cur = p.cur;
-          K.toast(K.t('currencyLocked'), true);
-        }
-        p.name = name; p.phone = phone; p.cur = cur; p.note = note;
-      }
-      saveAndRender(K.t('saved'));
+    /* a second account with the same name in the same list is easy to mix up later */
+    var dup = S.data.parties.some(function (p) {
+      return p.id !== id && !p.archived && p.kind === kind && K.norm(p.name) === K.norm(name);
+    });
+    if (dup) {
+      pendingParty = { id: id, kind: kind, name: name, phone: phone, cur: cur, note: note,
+        amount: val('f-amount'), date: val('f-date') };
+      K.sheet('<h2>' + K.t('duplicateName') + '</h2>' +
+        '<p class="muted" style="font-size:13px;margin:0 0 12px;line-height:1.6">' + K.t('duplicateText') + '</p>' +
+        '<button class="btn primary" data-act="save-party-dup">' + K.t('continueAnyway') + '</button>' +
+        '<button class="btn ghost" data-act="sheet-bg">' + K.t('cancel') + '</button>');
       return;
     }
-    var np = { id: K.uid(), kind: kind, name: name, phone: phone, note: note, cur: cur, created: K.today(), ts: Date.now() };
-    S.data.parties.push(np);
-    var amt = K.amountOf(val('f-amount'));
-    if (amt > 0) {
-      S.data.entries.push({
-        id: K.uid(), pid: np.id, type: 'debt', amount: amt,
-        date: val('f-date') || K.today(), note: K.t('opening'), ts: Date.now()
-      });
-    }
-    S.partyId = np.id;
-    K.persist(); K.closeSheet();
-    K.go('party', { partyId: np.id });
-    K.toast(K.t('saved'));
+    savePartyNow({ id: id, kind: kind, name: name, phone: phone, cur: cur, note: note,
+      amount: val('f-amount'), date: val('f-date') });
   };
-
   A['del-party'] = function (el) {
     var id = el.getAttribute('data-id');
     var p = K.party(id);
@@ -3259,7 +3577,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var pid = form.getAttribute('data-pid');
     var id = form.getAttribute('data-id');
     var amt = K.amountOf(val('f-amount'));
-    if (!(amt > 0)) { K.toast(K.t('required'), true); return; }
+    if (!(amt > 0)) { K.toast(K.t('requiredAmount'), true); return; }
     var date = val('f-date') || K.today();
     var note = String(val('f-note') || '').trim();
     if (id) {
@@ -3331,7 +3649,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
   A['save-cash'] = function (form) {
     var id = form.getAttribute('data-id');
     var amt = K.amountOf(val('f-amount'));
-    if (!(amt > 0)) { K.toast(K.t('required'), true); return; }
+    if (!(amt > 0)) { K.toast(K.t('requiredAmount'), true); return; }
     var date = val('f-date') || K.today();
     var cur = val('f-cur') || 'EGP';
     var note = String(val('f-note') || '').trim();
@@ -3362,9 +3680,16 @@ input,select,textarea{font-family:inherit;font-size:16px}
   };
   A['del-cash'] = function (el) {
     var id = el.getAttribute('data-id');
-    S.data.cash = S.data.cash.filter(function (c) { return c.id !== id; });
-    K.persist(); K.closeSheet(); K.render();
-    K.toast(K.t('deleted'));
+    var c = K.cashItem(id);
+    if (!c) { return; }
+    var cur = c.cur || 'EGP';
+    confirmSheet(K.t('cashDeleteTitle'),
+      K.t('confirmDeleteText') + ' · ' + K.money(c.amount, cur),
+      K.t('delete'), function () {
+        S.data.cash = S.data.cash.filter(function (x) { return x.id !== id; });
+        K.persist(); K.render();
+        K.toast(K.t('deleted'));
+      });
   };
 
   /* ---------- settings ---------- */
@@ -3396,6 +3721,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
     if (p1 !== p2) { K.toast(K.t('pinMismatch'), true); return; }
     if (!K.N) { K.toast('no native', true); return; }
     K.N.setPin(p1);
+    S.data.settings.pinLen = p1.length;
+    K.persist();
     K.closeSheet(); K.render();
     K.toast(K.t('pinSaved'));
   };
@@ -3411,6 +3738,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var pin = String(val('f-pin') || '');
     if (!K.N) { return; }
     if (K.N.clearPin(pin) === 'ok') {
+      delete S.data.settings.pinLen;
+      K.persist();
       K.closeSheet(); K.render();
       K.toast(K.t('pinRemoved'));
     } else {
@@ -3429,8 +3758,10 @@ input,select,textarea{font-family:inherit;font-size:16px}
   };
   A['restore'] = function () {
     if (!K.N) { return; }
-    var res = K.N.restore();
-    if (res !== 'started') { K.toast('error: ' + res, true); }
+    confirmSheet(K.t('confirmRestoreTitle'), K.t('confirmRestoreText'), K.t('confirmRestoreYes'), function () {
+      var res = K.N.restore();
+      if (res !== 'started') { K.toast('error: ' + res, true); }
+    });
   };
   A['restore-prev'] = function () {
     if (!K.N) { return; }
@@ -3504,8 +3835,11 @@ input,select,textarea{font-family:inherit;font-size:16px}
   /* ---------------- transactions log ---------------- */
   K.specTx = function (pid) {
     var spec = head(K.t('pdfTx'));
-    var entries = sortedEntries();
+    /* archived movements are out of the reports, and so is anything outside the
+       period that is on screen */
+    var entries = sortedEntries().filter(function (e) { return !K.isArchived(e); });
     if (pid) { entries = entries.filter(function (e) { return e.pid === pid; }); }
+    if (K.filtering()) { entries = entries.filter(function (e) { return K.monthMatches(e.date); }); }
     if (!entries.length) {
       spec.blocks.push({ type: 'note', text: K.t('reportEmpty') });
       return spec;
@@ -3529,8 +3863,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
         if (pay) { tout += amt; } else { tin += amt; }
         rows.push([
           K.fmtDate(e.date),
-          (p ? p.name : '-') + (e.note ? ' · ' + e.note : ''),
-          K.num(amt, cur),
+          p ? p.name : '-',
+          e.note || '-',
           pay ? '' : K.num(amt, cur),
           pay ? K.num(amt, cur) : ''
         ]);
@@ -3549,8 +3883,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
         type: 'table',
         cols: [
           { title: K.t('date'), w: 1.3, align: 'end' },
-          { title: K.t('customers'), w: 3.4 },
-          { title: K.t('amount'), w: 1.4, align: 'end' },
+          { title: K.t('name'), w: 2.6 },
+          { title: K.t('note'), w: 2.8 },
           { title: K.t('took'), w: 1.4, align: 'end' },
           { title: K.t('gave'), w: 1.4, align: 'end' }
         ],
@@ -3565,14 +3899,21 @@ input,select,textarea{font-family:inherit;font-size:16px}
         { label: K.t('customers'), value: String(Object.keys(parties).length) }
       ]
     });
+    if (K.filtering()) {
+      spec.blocks.unshift({ type: 'note', text: K.t('periodLabel') + ': ' + K.rangeLabel() });
+    }
     return spec;
   };
 
   /* ---------------- balances ---------------- */
   K.specBalances = function () {
     var spec = head(K.t('pdfBalances'));
+    /* archived accounts are gone from the screen, so they are gone from here too, and
+       gold is never listed twice: it has its own section below */
     ['customer', 'supplier'].forEach(function (kind) {
-      var list = S.data.parties.filter(function (p) { return p.kind === kind; });
+      var list = S.data.parties.filter(function (p) {
+        return p.kind === kind && !p.archived && (p.cur || 'EGP') !== 'GOLD';
+      });
       spec.blocks.push({
         type: 'section',
         title: (kind === 'customer' ? K.t('customers') : K.t('suppliers')) + ' (' + list.length + ')'
@@ -3586,7 +3927,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
         tot[c] = (tot[c] || 0) + b;
         var st = Math.abs(b) <= 0.004 ? K.t('settled')
           : (((b > 0) === isCust) ? K.t('mine') : K.t('onMe'));
-        rows.push([p.name, p.phone || '', K.curName(c), st, K.num(Math.abs(b), c)]);
+        rows.push([p.name, p.phone || '', K.curName(c), K.num(b, c), st]);
       });
       var boxes = [];
       Object.keys(tot).forEach(function (c) {
@@ -3605,14 +3946,14 @@ input,select,textarea{font-family:inherit;font-size:16px}
           { title: K.t('name'), w: 2.6 },
           { title: K.t('phone'), w: 1.7, align: 'end' },
           { title: K.t('currency'), w: 1.5 },
-          { title: K.t('balance'), w: 1.3 },
-          { title: K.t('amount'), w: 1.6, align: 'end' }
+          { title: K.t('balance'), w: 1.6, align: 'end' },
+          { title: K.t('state'), w: 1.4 }
         ],
         rows: rows
       });
     });
     /* gold gets its own section: grams are never added to a currency */
-    var goldParties = S.data.parties.filter(function (p) { return (p.cur || 'EGP') === 'GOLD'; });
+    var goldParties = S.data.parties.filter(function (p) { return !p.archived && (p.cur || 'EGP') === 'GOLD'; });
     if (goldParties.length) {
       spec.blocks.push({ type: 'section', title: K.curName('GOLD') + ' (' + goldParties.length + ')' });
       var gCust = 0, gSup = 0;
@@ -3621,7 +3962,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
         var isC = p.kind === 'customer';
         if (isC) { gCust += b; } else { gSup += b; }
         var st = Math.abs(b) <= 0.004 ? K.t('settled') : (((b > 0) === isC) ? K.t('mine') : K.t('onMe'));
-        return [p.name, isC ? K.t('customers') : K.t('suppliers'), K.curName('GOLD'), st, K.num(Math.abs(b), 'GOLD')];
+        return [p.name, isC ? K.t('customers') : K.t('suppliers'), K.curName('GOLD'), K.num(b, 'GOLD'), st];
       });
       spec.blocks.push({
         type: 'boxes',
@@ -3636,13 +3977,14 @@ input,select,textarea{font-family:inherit;font-size:16px}
           { title: K.t('name'), w: 2.6 },
           { title: K.t('type'), w: 1.4 },
           { title: K.t('currency'), w: 1.9 },
-          { title: K.t('balance'), w: 1.3 },
-          { title: K.t('amount'), w: 1.6, align: 'end' }
+          { title: K.t('balance'), w: 1.6, align: 'end' },
+          { title: K.t('state'), w: 1.4 }
         ],
         rows: goldRows
       });
     }
-    var cash = K.cashTotals(true);
+    /* the same cash-book numbers the cash screen shows: closed and archived out */
+    var cash = K.cashTotals();
     spec.blocks.push({ type: 'section', title: K.t('cashBook') });
     var items = [];
     Object.keys(cash).forEach(function (c) {
@@ -3991,47 +4333,69 @@ input,select,textarea{font-family:inherit;font-size:16px}
   };
 
   /* ---------------- excel ---------------- */
+  function cellMoney(n, cur) { return { t: K.curDec(cur) === 3 ? 'money3' : 'money', v: Number(n) || 0 }; }
+  function cellDate(iso) { return { t: 'date', v: iso }; }
+
   K.actions['xlsx'] = function () {
     if (!K.N) { K.toast('no native', true); return; }
     if (!window.KXlsx) { K.toast('xlsx missing', true); return; }
-    var bal = [[K.t('name'), K.t('phone'), K.t('type'), K.t('currency'), K.t('gave'), K.t('took'), K.t('balance'), K.t('note')]];
+    /* balances: the balance column is a number, the state has its own column and the
+       note is the account's real note; archived accounts are out, like on the screen */
+    var bal = [[K.t('name'), K.t('phone'), K.t('type'), K.t('currency'), K.t('gave'),
+      K.t('took'), K.t('balance'), K.t('state'), K.t('note')]];
+    var tot = {};
     S.data.parties.forEach(function (p) {
+      if (p.archived) { return; }
+      var cur = p.cur || 'EGP';
       var gave = 0, took = 0;
-      K.entriesOf(p.id).forEach(function (e) {
+      K.entriesLive(p.id).forEach(function (e) {
         if (e.type === 'payment') { gave += Number(e.amount) || 0; } else { took += Number(e.amount) || 0; }
       });
       var b = K.partyBalance(p);
       var side = Math.abs(b) <= 0.004 ? K.t('settled')
         : (((b > 0) === (p.kind === 'customer')) ? K.t('mine') : K.t('onMe'));
+      if (!tot[cur]) { tot[cur] = { gave: 0, took: 0, bal: 0, n: 0 }; }
+      tot[cur].gave += gave; tot[cur].took += took; tot[cur].bal += b; tot[cur].n++;
       bal.push([p.name, p.phone || '', p.kind === 'customer' ? K.t('customers') : K.t('suppliers'),
-        K.curName(p.cur || 'EGP'), gave, took, Math.abs(b), side]);
+        K.curName(cur), cellMoney(gave, cur), cellMoney(took, cur), cellMoney(b, cur), side, p.note || '']);
     });
+    Object.keys(tot).forEach(function (cur) {
+      var t = tot[cur];
+      bal.push([K.t('totals'), '', '', K.curName(cur), cellMoney(t.gave, cur), cellMoney(t.took, cur),
+        cellMoney(t.bal, cur), t.n + ' ' + K.t('accountsN'), '']);
+    });
+    /* entries + cash with real dates so Excel can sort and filter by date */
     var ent = [[K.t('date'), K.t('name'), K.t('type'), K.t('amount'), K.t('currency'), K.t('note')]];
     sortedEntries().forEach(function (e) {
+      if (K.isArchived(e)) { return; }
       var p = K.party(e.pid);
-      ent.push([e.date, p ? p.name : '', e.type === 'payment' ? K.t('gave') : K.t('took'),
-        Number(e.amount) || 0, K.curName((p && p.cur) || 'EGP'), e.note || '']);
+      var cur = (p && p.cur) || 'EGP';
+      ent.push([cellDate(e.date), p ? p.name : '', e.type === 'payment' ? K.t('gave') : K.t('took'),
+        cellMoney(e.amount, cur), K.curName(cur), e.note || '']);
     });
     var csh = [[K.t('date'), K.t('type'), K.t('amount'), K.t('currency'), K.t('note')]];
-    S.data.cash.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (c) {
-      csh.push([c.date, c.type === 'expense' ? K.t('expense') : K.t('income'),
-        Number(c.amount) || 0, K.curName(c.cur || 'EGP'), c.note || '']);
-    });
+    S.data.cash.filter(function (c) { return !K.isArchived(c) && !c.closingId; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; })
+      .forEach(function (c) {
+        var cur = c.cur || 'EGP';
+        csh.push([cellDate(c.date), c.type === 'expense' ? K.t('expense') : K.t('income'),
+          cellMoney(c.amount, cur), K.curName(cur), c.note || '']);
+      });
     var sheets = [
       { name: S.lang === 'ar' ? 'الأرصدة' : 'Balances', rows: bal },
       { name: S.lang === 'ar' ? 'الحركات' : 'Entries', rows: ent },
       { name: S.lang === 'ar' ? 'الصندوق' : 'Cash', rows: csh }
     ];
-    var goldP = S.data.parties.filter(function (p) { return (p.cur || 'EGP') === 'GOLD'; });
+    var goldP = S.data.parties.filter(function (p) { return !p.archived && (p.cur || 'EGP') === 'GOLD'; });
     if (goldP.length) {
       var gs = [[K.t('name'), K.t('type'), K.t('currency'), K.t('took'), K.t('gave'), K.t('balance'), K.t('note')]];
       goldP.forEach(function (p) {
         var took = 0, gave = 0;
-        K.entriesOf(p.id).forEach(function (e) {
+        K.entriesLive(p.id).forEach(function (e) {
           if (e.type === 'payment') { gave += Number(e.amount) || 0; } else { took += Number(e.amount) || 0; }
         });
         gs.push([p.name, p.kind === 'customer' ? K.t('customers') : K.t('suppliers'), K.curName('GOLD'),
-          took, gave, Math.abs(K.partyBalance(p)), p.note || '']);
+          cellMoney(took, 'GOLD'), cellMoney(gave, 'GOLD'), cellMoney(K.partyBalance(p), 'GOLD'), p.note || '']);
       });
       sheets.push({ name: K.curName('GOLD'), rows: gs });
     }
