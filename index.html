@@ -1147,7 +1147,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.9',
+    version: '2.10',
     /* true in the browser (PWA) build: native-web.js sets window.__KONNASH_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -1833,6 +1833,13 @@ input,select,textarea{font-family:inherit;font-size:16px}
     });
     return Math.round(b * 1000) / 1000;
   };
+  /* 2.10 — one colour rule for every balance and every movement amount: what grows the
+     balance (net أخذت) is green, what shrinks it (net أعطيت) is red, on customers and
+     suppliers alike. The ليا/عليا labels still say which side the money sits on; only the
+     colour follows the direction, so a supplier row and its card can never disagree. */
+  K.balCls = function (v) {
+    return v > 0.004 ? 'green' : (v < -0.004 ? 'red' : 'muted');
+  };
   K.kindTotals = function (kind, inRange) {
     var out = {};
     S.data.parties.forEach(function (p) {
@@ -2349,16 +2356,17 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var cur = K.ccyActive('debts');
     var rng = K.filtering();
     var split = K.kindSplit(S.tab, rng)[cur] || { pos: 0, neg: 0 };
-    /* customers: a positive balance is owed to me. suppliers: a positive balance is what I owe them. */
+    /* customers: a positive balance is owed to me. suppliers: a positive balance is what I owe them.
+       The colour follows the direction (positive = green), never the label. */
     var mine = isCust ? split.pos : split.neg;
     var onme = isCust ? split.neg : split.pos;
     var totals = '<div class="totals">' + ccyChips('debts', rng) +
       '<div class="totrow">' +
       '<div class="tot"><span class="lbl">' + K.t('mine') + '</span>' +
-      '<span class="amt green">' + K.money(mine, cur) + '</span></div>' +
+      '<span class="amt ' + (isCust ? 'green' : 'red') + '">' + K.money(mine, cur) + '</span></div>' +
       '<div class="divider"></div>' +
       '<div class="tot"><span class="lbl">' + K.t('onMe') + '</span>' +
-      '<span class="amt red">' + K.money(onme, cur) + '</span></div></div></div>' +
+      '<span class="amt ' + (isCust ? 'red' : 'green') + '">' + K.money(onme, cur) + '</span></div></div></div>' +
       (rng ? '<div class="muted" style="text-align:center;font-size:11.5px;margin:-4px 0 10px">' +
         K.t('periodLabel') + ': ' + K.esc(K.rangeLabel()) + '</div>' : '');
     var sec = '<div class="sec"><h2>' + K.t(isCust ? 'customersCount' : 'suppliersCount') +
@@ -2431,8 +2439,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
       }
       var tagLabel = b > 0.004 ? (p.kind === 'customer' ? K.t('mine') : K.t('onMe'))
         : (b < -0.004 ? (p.kind === 'customer' ? K.t('onMe') : K.t('mine')) : K.t('settled'));
-      var cls = b > 0.004 ? (p.kind === 'customer' ? 'green' : 'red')
-        : (b < -0.004 ? (p.kind === 'customer' ? 'red' : 'green') : 'muted');
+      var cls = K.balCls(b);
       return '<div class="row' + (S.select && S.picked[p.id] ? ' picked' : '') + '" data-act="' +
         (S.select ? 'pick-party' : 'open-party-detail') + '" data-id="' + K.esc(p.id) + '">' +
         (S.select ? pickMark(p.id) : '') +
@@ -2469,8 +2476,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var balLabel = bal > 0.004
       ? (p.kind === 'customer' ? K.t('mine') : K.t('onMe'))
       : (bal < -0.004 ? (p.kind === 'customer' ? K.t('onMe') : K.t('mine')) : K.t('settled'));
-    var balCls = bal > 0.004 ? (p.kind === 'customer' ? 'green' : 'red')
-      : (bal < -0.004 ? (p.kind === 'customer' ? 'red' : 'green') : 'muted');
+    var balCls = K.balCls(bal);
 
     var card = '<div class="balance-card">' +
       '<div class="top"><div>' +
@@ -4059,7 +4065,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
         boxes.push({
           label: K.t('totals') + ' ' + c + ' · ' + K.t(mineSide ? 'mine' : 'onMe'),
           value: K.num(Math.abs(tot[c]), c),
-          color: mineSide ? 'green' : 'red'
+          color: K.balCls(tot[c])
         });
       });
       if (boxes.length) { spec.blocks.push({ type: 'boxes', items: boxes }); }
@@ -4198,7 +4204,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
         { label: K.t('balance') + ' · ' + K.t(Math.abs(bal) <= 0.004 ? 'settled' :
           (((bal > 0) === (p.kind === 'customer')) ? 'mine' : 'onMe')),
           value: K.num(Math.abs(bal), cur),
-          color: Math.abs(bal) <= 0.004 ? 'muted' : ((((bal > 0) === (p.kind === 'customer')) ? 'green' : 'red')) }
+          color: K.balCls(bal) }
       ]
     });
     if (!entries.length) {
