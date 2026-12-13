@@ -591,6 +591,15 @@ input,select,textarea{font-family:inherit;font-size:16px}
   .row .avatar{width:34px;height:34px}
 }
 
+/* 2.28: on a 320-wide screen the search field was squeezed to 4px by the five round
+   buttons beside it - the row tightens so the field stays usable */
+@media (max-width:360px){
+  .toolbar{gap:4px}
+  .toolbar > .circle{width:28px;height:28px}
+  .toolbar > .circle svg{width:15px;height:15px}
+  .toolbar .searchbox{padding:5px 8px;gap:4px}
+}
+
 /* ---------- 2.12 ---------- */
 /* the search row sticks under the top bar while the entries scroll beneath it */
 .toolbar{
