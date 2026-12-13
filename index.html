@@ -526,6 +526,22 @@ input,select,textarea{font-family:inherit;font-size:16px}
   .row .avatar{width:34px;height:34px}
 }
 
+/* ---------- 2.12 ---------- */
+/* the search row sticks under the top bar while the entries scroll beneath it */
+.toolbar{
+  position:sticky;top:var(--topbar-h, 57px);z-index:16;
+  background:#eef3fb;margin:0 -12px 10px;padding:6px 12px;
+}
+/* the one-tap clear inside the search box, only while there is text */
+.searchbox .xbtn{
+  border:0;background:#eef3fb;color:#5b6f8c;border-radius:50%;width:22px;height:22px;
+  font-size:16px;line-height:1;display:flex;align-items:center;justify-content:center;
+  flex:0 0 auto;padding:0;font-weight:700;
+}
+.searchbox .xbtn.hide{display:none}
+/* while the keyboard is up the bottom bar and the add button stay behind it */
+body.kbd .nav,body.kbd .fab{display:none !important}
+
 </style>
 </head>
 <body>
@@ -1151,7 +1167,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.11',
+    version: '2.12',
     /* true in the browser (PWA) build: native-web.js sets window.__KONNASH_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -1256,6 +1272,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
       archivedAccounts: 'الحسابات المؤرشفة', noArchivedAccounts: 'لا توجد حسابات مؤرشفة',
       archiveAccountsDone: 'تمت أرشفة الحسابات', deleteAccountsText: 'سيتم حذف الحسابات المحددة وكل حركاتها نهائيًا. متابعة؟',
       accountsDeleted: 'تم حذف الحسابات', accountsN: 'حساب', entriesN: 'حركة',
+      mainAccount: 'حساب رئيسي', subAccount: 'حساب فرعي', accountType: 'نوع الحساب',
       restoreAccount: 'إرجاع الحساب', accountRestored: 'تم إرجاع الحساب',
       requiredAmount: 'اكتب مبلغ أكبر من صفر',
       state: 'الحالة',
@@ -1367,6 +1384,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
       archivedAccounts: 'Archived accounts', noArchivedAccounts: 'No archived accounts',
       archiveAccountsDone: 'Accounts archived', deleteAccountsText: 'The selected accounts and every one of their movements will be deleted permanently. Continue?',
       accountsDeleted: 'Accounts deleted', accountsN: 'accounts', entriesN: 'movements',
+      mainAccount: 'Main account', subAccount: 'Sub account', accountType: 'Account type',
       restoreAccount: 'Restore the account', accountRestored: 'Account restored',
       requiredAmount: 'Enter an amount bigger than zero',
       state: 'State',
@@ -1492,6 +1510,12 @@ input,select,textarea{font-family:inherit;font-size:16px}
   /* ---------- dates ---------- */
   var MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   var MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  /* 2.12: every file the app writes is named after the app, never "konnash" */
+  K.fileName = function (word, ext) {
+    var clean = String(word || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
+    return K.t('appName') + (clean ? ' ' + clean : '') + ' ' + K.today() + (ext || '');
+  };
 
   K.today = function () {
     var d = new Date();
@@ -2048,6 +2072,9 @@ input,select,textarea{font-family:inherit;font-size:16px}
     app.innerHTML = top + (v.tabs || '') +
       '<div class="content' + (v.nav === false ? ' nonav' : '') + (bar ? ' withbar' : '') + '">' + v.body + '</div>' +
       bar + nav + fab;
+    /* 2.12: the search row sticks right under the top bar, whatever its height */
+    var tb = app.querySelector('.topbar');
+    if (tb) { document.documentElement.style.setProperty('--topbar-h', tb.offsetHeight + 'px'); }
     if (v.after) { v.after(); }
   };
 
@@ -2200,13 +2227,41 @@ input,select,textarea{font-family:inherit;font-size:16px}
       var act = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-act') : null;
       if (act === 'search') {
         S.q = ev.target.value;
+        K.xbtn(ev.target.value);
         var list = document.getElementById('list-body');
         if (list && K.listBody) { list.innerHTML = K.listBody(); }
       } else if (act === 'search-cash') {
         S.cq = ev.target.value;
+        K.xbtn(ev.target.value);
         var cl = document.getElementById('cash-body');
         if (cl && K.cashRows) { cl.innerHTML = K.cashRows(); }
       }
+    });
+    /* 2.12: the clear button only shows while there is text, and tapping it keeps the
+       keyboard up (no blur on mousedown) */
+    K.xbtn = function (val) {
+      var b = document.querySelector('.searchbox .xbtn');
+      if (!b) { return; }
+      if (val) { b.classList.remove('hide'); } else { b.classList.add('hide'); }
+    };
+    document.addEventListener('mousedown', function (ev) {
+      var t = ev.target;
+      while (t && t !== document.body) {
+        if (t.classList && t.classList.contains('xbtn')) { ev.preventDefault(); return; }
+        t = t.parentNode;
+      }
+    });
+    /* 2.12: while the keyboard is open the bottom bar and the add button stay behind it */
+    function kbd(on) {
+      if (document.body) { document.body.classList.toggle('kbd', !!on); }
+    }
+    document.addEventListener('focusin', function (ev) {
+      var a = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-act') : '';
+      if (a === 'search' || a === 'search-cash') { kbd(true); }
+    });
+    document.addEventListener('focusout', function (ev) {
+      var a = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-act') : '';
+      if (a === 'search' || a === 'search-cash') { kbd(false); }
     });
     var tStart = null;
     document.addEventListener('touchstart', function (ev) {
@@ -2218,8 +2273,15 @@ input,select,textarea{font-family:inherit;font-size:16px}
       var dx = t.clientX - tStart.x, dy = t.clientY - tStart.y;
       tStart = null;
       if (Math.abs(dx) < 60 || Math.abs(dy) > 50) { return; }
-      if (S.locked || S.view !== 'debts' || S.select) { return; }
+      if (S.locked || S.select) { return; }
       if (document.getElementById('sheet-root').innerHTML !== '') { return; }
+      /* 2.12: the archive swipes between its two lists exactly like the debts tabs */
+      if (S.view === 'archive') {
+        S.archKind = (S.archKind === 'cash') ? 'debts' : 'cash';
+        K.render();
+        return;
+      }
+      if (S.view !== 'debts') { return; }
       S.tab = (S.tab === 'customer') ? 'supplier' : 'customer';
       S.q = '';
       K.render();
@@ -2384,7 +2446,9 @@ input,select,textarea{font-family:inherit;font-size:16px}
       '</div>';
     var toolbar = '<div class="toolbar">' +
       '<div class="searchbox">' + K.ic('search', 17) +
-      '<input data-act="search" type="text" placeholder="' + K.esc(K.t('searchCustomers')) + '" value="' + K.esc(S.q) + '"></div>' +
+      '<input data-act="search" type="text" placeholder="' + K.esc(K.t('searchCustomers')) + '" value="' + K.esc(S.q) + '">' +
+      '<button type="button" class="xbtn' + (S.q ? '' : ' hide') + '" data-act="clear-search" aria-label="' +
+      K.esc(K.t('cancel')) + '">×</button></div>' +
       monthChip() +
       '<button class="circle ghost" data-act="pdf-tx">' + K.ic('file', 19) + '</button>' +
       /* landscape only: the add button lives in this row instead of floating over the
@@ -2472,16 +2536,16 @@ input,select,textarea{font-family:inherit;font-size:16px}
       return { e: e, bal: run };
     }).reverse();
 
-    var hasPay = entries.some(function (e) { return e.type === 'payment'; });
+    /* 2.12: one balance, one amount. The direction word and the duplicated "remaining"
+       amount are gone from the header. */
     var stateLine = Math.abs(bal) < 0.005
       ? '<div class="state green">' + K.ic('check', 14) + K.t('settled') + '</div>'
-      : (hasPay ? '<div class="state muted">' + K.t('remaining') + ': ' + K.money(Math.abs(bal), cur) + '</div>' : '');
-    var balLabel = bal > 0.004 ? K.t('mine') : (bal < -0.004 ? K.t('onMe') : K.t('settled'));
+      : '';
     var balCls = K.balCls(bal);
 
     var card = '<div class="balance-card">' +
       '<div class="top"><div>' +
-      '<div class="lbl">' + K.t('balance') + ' · ' + K.esc(balLabel) + '</div>' +
+      '<div class="lbl">' + K.t('balance') + '</div>' +
       '<div class="big ' + balCls + '">' + K.money(Math.abs(bal), cur) + '</div>' +
       stateLine +
       (p.phone ? '<div class="lbl" dir="ltr" style="margin-top:8px">' + K.esc(p.phone) + '</div>' : '') +
@@ -2672,7 +2736,9 @@ input,select,textarea{font-family:inherit;font-size:16px}
       K.money(t.in - t.out, cur) + '</span></div>';
     var toolbar = '<div class="toolbar">' +
       '<div class="searchbox">' + K.ic('search', 17) +
-      '<input data-act="search-cash" type="text" placeholder="' + K.esc(K.t('searchCashPh')) + '" value="' + K.esc(S.cq) + '"></div>' +
+      '<input data-act="search-cash" type="text" placeholder="' + K.esc(K.t('searchCashPh')) + '" value="' + K.esc(S.cq) + '">' +
+      '<button type="button" class="xbtn' + (S.cq ? '' : ' hide') + '" data-act="clear-search-cash" aria-label="' +
+      K.esc(K.t('cancel')) + '">×</button></div>' +
       monthChip() + '</div>';
     var pills = '<div class="pills">' +
       '<button data-act="open-archive" data-kind="cash">' + K.ic('archive', 16) + K.t('archive') + '</button>' +
@@ -2688,7 +2754,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
     return {
       top: storeTop(K.t('cashBook')),
-      body: totals + balance + toolbar + pills + sec + '<div id="cash-body">' + K.cashRows() + '</div>',
+      /* 2.12: the search sits under أرشيف المعاملات and إنهاء المعاملات */
+      body: totals + balance + pills + toolbar + sec + '<div id="cash-body">' + K.cashRows() + '</div>',
       nav: 'cash',
       actionbar: S.select
         ? selBar(pickedCount, 'archive-selected-cash', 'delete-selected-cash')
@@ -3016,6 +3083,20 @@ input,select,textarea{font-family:inherit;font-size:16px}
   var K = window.K, S = K.S;
   var A = K.actions = {};
   var pendingClose = null;
+
+  /* ---------------- clear the search (2.12) ---------------- */
+  K.actions['clear-search'] = function () {
+    S.q = '';
+    K.render();
+    var inp = document.querySelector('input[data-act=search]');
+    if (inp) { inp.focus(); }
+  };
+  K.actions['clear-search-cash'] = function () {
+    S.cq = '';
+    K.render();
+    var inp = document.querySelector('input[data-act=search-cash]');
+    if (inp) { inp.focus(); }
+  };
 
   function num(v) { return K.parseNum(v); }
   function val(id) {
@@ -3897,7 +3978,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
   };
   A['backup'] = function () {
     if (!K.N) { K.toast('no native', true); return; }
-    var res = K.N.backup(K.envelope(), 'konnash-backup-' + K.today() + '.json');
+    var res = K.N.backup(K.envelope(), K.fileName('', '.json'));
     if (res !== 'started') { K.toast('error: ' + res, true); }
   };
   A['restore'] = function () {
@@ -3988,59 +4069,71 @@ input,select,textarea{font-family:inherit;font-size:16px}
       spec.blocks.push({ type: 'note', text: K.t('reportEmpty') });
       return spec;
     }
-    var byCur = {};
-    entries.forEach(function (e) {
-      var p = K.party(e.pid);
-      var c = (p && p.cur) || 'EGP';
-      byCur[c] = byCur[c] || [];
-      byCur[c].push(e);
-    });
+    /* 2.12: one block per account, main accounts first then sub accounts. Two accounts are
+       never merged in one table because they share a currency, and every block names the
+       account and its type. */
     var parties = {};
-    var totalIn = 0, totalOut = 0;
-    Object.keys(byCur).forEach(function (cur) {
-      var rows = [], tin = 0, tout = 0;
-      byCur[cur].forEach(function (e) {
+    ['customer', 'supplier'].forEach(function (kind) {
+      var kindEntries = entries.filter(function (e) {
         var p = K.party(e.pid);
-        parties[e.pid] = 1;
-        var amt = Number(e.amount) || 0;
-        var pay = e.type === 'payment';
-        if (pay) { tout += amt; } else { tin += amt; }
-        rows.push([
-          K.fmtDate(e.date),
-          p ? p.name : '-',
-          e.note || '-',
-          pay ? '' : K.num(amt, cur),
-          pay ? K.num(amt, cur) : ''
-        ]);
+        return p && p.kind === kind && !p.archived;
       });
-      totalIn += tin; totalOut += tout;
-      spec.blocks.push({ type: 'section', title: K.curName(cur) });
+      if (!kindEntries.length) { return; }
+      var kindList = S.data.parties.filter(function (p) { return p.kind === kind && !p.archived; });
       spec.blocks.push({
-        type: 'boxes',
-        items: [
-          { label: K.t('took') + ' ' + cur, value: K.num(tin, cur), color: 'green' },
-          { label: K.t('gave') + ' ' + cur, value: K.num(tout, cur), color: 'red' },
-          { label: K.t('net') + ' ' + cur, value: K.num(tin - tout, cur), color: (tin - tout) >= 0 ? 'green' : 'red' }
-        ]
+        type: 'section',
+        title: (kind === 'customer' ? K.t('customers') : K.t('suppliers')) + ' (' + kindList.length + ')'
       });
-      spec.blocks.push({
-        type: 'table',
-        cols: [
-          { title: K.t('date'), w: 1.3, align: 'end' },
-          { title: K.t('name'), w: 2.6 },
-          { title: K.t('note'), w: 2.8 },
-          { title: K.t('took'), w: 1.4, align: 'end' },
-          { title: K.t('gave'), w: 1.4, align: 'end' }
-        ],
-        rows: rows,
-        footer: [K.t('totals'), '', '', K.num(tin, cur), K.num(tout, cur)]
+      kindList.forEach(function (p) {
+        var mine = kindEntries.filter(function (e) { return e.pid === p.id; });
+        if (!mine.length) { return; }
+        var cur = p.cur || 'EGP';
+        var rows = [], tin = 0, tout = 0;
+        mine.forEach(function (e) {
+          parties[p.id] = 1;
+          var amt = Number(e.amount) || 0;
+          var pay = e.type === 'payment';
+          if (pay) { tout += amt; } else { tin += amt; }
+          rows.push([
+            K.fmtDate(e.date),
+            p.name,
+            e.note || '-',
+            pay ? '' : K.num(amt, cur),
+            pay ? K.num(amt, cur) : ''
+          ]);
+        });
+        spec.blocks.push({
+          type: 'section',
+          title: p.name + ' · ' + K.t(kind === 'customer' ? 'mainAccount' : 'subAccount') +
+            ' · ' + K.curName(cur)
+        });
+        spec.blocks.push({
+          type: 'boxes',
+          items: [
+            { label: K.t('took') + ' ' + cur, value: K.num(tin, cur), color: 'green' },
+            { label: K.t('gave') + ' ' + cur, value: K.num(tout, cur), color: 'red' },
+            { label: K.t('net') + ' ' + cur, value: K.num(tin - tout, cur), color: (tin - tout) >= 0 ? 'green' : 'red' }
+          ]
+        });
+        spec.blocks.push({
+          type: 'table',
+          cols: [
+            { title: K.t('date'), w: 1.3, align: 'end' },
+            { title: K.t('name'), w: 2.6 },
+            { title: K.t('note'), w: 2.8 },
+            { title: K.t('took'), w: 1.4, align: 'end' },
+            { title: K.t('gave'), w: 1.4, align: 'end' }
+          ],
+          rows: rows,
+          footer: [K.t('totals'), '', '', K.num(tin, cur), K.num(tout, cur)]
+        });
       });
     });
     spec.blocks.unshift({
       type: 'boxes',
       items: [
         { label: K.t('txs'), value: String(entries.length) },
-        { label: K.t('customers'), value: String(Object.keys(parties).length) }
+        { label: K.t('accountsN'), value: String(Object.keys(parties).length) }
       ]
     });
     if (K.filtering()) {
@@ -4064,32 +4157,25 @@ input,select,textarea{font-family:inherit;font-size:16px}
       });
       if (!list.length) { spec.blocks.push({ type: 'note', text: K.t('reportEmpty') }); return; }
       var isCust = kind === 'customer';
-      var rows = [], tot = {};
+      /* 2.12: every account on its own row, with its type, and no total that adds the
+         accounts of a currency together */
+      var rows = [];
       list.forEach(function (p) {
         var c = p.cur || 'EGP';
         var b = K.partyBalance(p);
-        tot[c] = (tot[c] || 0) + b;
         var st = Math.abs(b) <= 0.004 ? K.t('settled') : (b > 0 ? K.t('mine') : K.t('onMe'));
-        rows.push([p.name, p.phone || '', K.curName(c), K.num(b, c), st]);
+        rows.push([p.name, p.phone || '', K.t(isCust ? 'mainAccount' : 'subAccount'),
+          K.curName(c), K.num(b, c), st]);
       });
-      var boxes = [];
-      Object.keys(tot).forEach(function (c) {
-        if (Math.abs(tot[c]) <= 0.004) { return; }
-        boxes.push({
-          label: K.t('totals') + ' ' + c + ' · ' + K.t(tot[c] > 0 ? 'mine' : 'onMe'),
-          value: K.num(Math.abs(tot[c]), c),
-          color: K.balCls(tot[c])
-        });
-      });
-      if (boxes.length) { spec.blocks.push({ type: 'boxes', items: boxes }); }
       spec.blocks.push({
         type: 'table',
         cols: [
-          { title: K.t('name'), w: 2.6 },
-          { title: K.t('phone'), w: 1.7, align: 'end' },
-          { title: K.t('currency'), w: 1.5 },
+          { title: K.t('name'), w: 2.4 },
+          { title: K.t('phone'), w: 1.6, align: 'end' },
+          { title: K.t('accountType'), w: 1.4 },
+          { title: K.t('currency'), w: 1.4 },
           { title: K.t('balance'), w: 1.6, align: 'end' },
-          { title: K.t('state'), w: 1.4 }
+          { title: K.t('state'), w: 1.2 }
         ],
         rows: rows
       });
@@ -4206,7 +4292,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var spec = head(K.t('partyStatementFor') + ' - ' + p.name);
     spec.blocks.push({
       type: 'note',
-      text: (p.kind === 'customer' ? K.t('customers') : K.t('suppliers')) + ' · ' + K.curName(cur) +
+      text: K.t(p.kind === 'customer' ? 'mainAccount' : 'subAccount') + ' · ' + K.curName(cur) +
         (p.phone ? ' · ' + p.phone : '') + (p.note ? ' · ' + p.note : '')
     });
     spec.blocks.push({
@@ -4320,8 +4406,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
   K.actions['pdf-closing'] = function (el) {
     var id = el.getAttribute('data-id') || S.closingId;
     var cl = closingById(id);
-    K.openReport(K.specClosing(id), 'konnash-closing-' + ((cl && cl.from) || K.today()) + '-' +
-      ((cl && cl.to) || K.today()) + '.pdf');
+    K.openReport(K.specClosing(id), K.fileName(K.t('closings') +
+      ' ' + ((cl && cl.from) || K.today()) + ' ' + ((cl && cl.to) || K.today()), '.pdf'));
   };
   K.actions['xlsx-closing'] = function (el) {
     var id = el.getAttribute('data-id') || S.closingId;
@@ -4362,7 +4448,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     S.exporting = true;
     var bytes = window.KXlsx.build(sheets);
     var res = K.N.saveFile(window.KXlsx.toBase64(bytes),
-      'konnash-closing-' + ((cl && cl.from) || K.today()) + '.xlsx',
+      K.fileName(K.t('closings') + ' ' + ((cl && cl.from) || K.today()), '.xlsx'),
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     if (res !== 'started') { S.exporting = false; K.toast('xlsx: ' + res, true); }
   };
@@ -4454,21 +4540,20 @@ input,select,textarea{font-family:inherit;font-size:16px}
     if (res !== 'started') { S.exporting = false; K.toast('PDF: ' + res, true); }
   };
   K.actions['pdf-tx'] = function () {
-    K.openReport(K.specTx(), 'konnash-transactions-' + K.today() + '.pdf');
+    K.openReport(K.specTx(), K.fileName(K.t('pdfTx'), '.pdf'));
   };
   K.actions['pdf-balances'] = function () {
-    K.openReport(K.specBalances(), 'konnash-balances-' + K.today() + '.pdf');
+    K.openReport(K.specBalances(), K.fileName(K.t('pdfBalances'), '.pdf'));
   };
   K.actions['pdf-cash'] = function () {
-    K.openReport(K.specCash(), 'konnash-cashbook-' + K.today() + '.pdf');
+    K.openReport(K.specCash(), K.fileName(K.t('pdfCash'), '.pdf'));
   };
   K.actions['pdf-statement'] = function (el) {
     var pid = el.getAttribute('data-pid') || S.partyId;
     var spec = K.specStatement(pid);
     if (!spec) { K.toast(K.t('noData'), true); return; }
     var p = K.party(pid);
-    K.openReport(spec, 'konnash-statement-' +
-      String(p ? p.name : 'account').replace(/[\\/:*?"<>|]/g, '') + '-' + K.today() + '.pdf');
+    K.openReport(spec, K.fileName(K.t('pdfStatement') + ' ' + String(p ? p.name : ''), '.pdf'));
   };
   K.actions['pdf-statement-pick'] = function () {
     var sel = document.getElementById('stmt-party');
@@ -4485,7 +4570,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     if (!window.KXlsx) { K.toast('xlsx missing', true); return; }
     /* balances: the balance column is a number, the state has its own column and the
        note is the account's real note; archived accounts are out, like on the screen */
-    var bal = [[K.t('name'), K.t('phone'), K.t('type'), K.t('currency'), K.t('gave'),
+    var bal = [[K.t('name'), K.t('phone'), K.t('accountType'), K.t('currency'), K.t('gave'),
       K.t('took'), K.t('balance'), K.t('state'), K.t('note')]];
     var tot = {};
     S.data.parties.forEach(function (p) {
@@ -4498,23 +4583,29 @@ input,select,textarea{font-family:inherit;font-size:16px}
       var b = K.partyBalance(p);
       var side = Math.abs(b) <= 0.004 ? K.t('settled')
         : (b > 0 ? K.t('mine') : K.t('onMe'));
-      if (!tot[cur]) { tot[cur] = { gave: 0, took: 0, bal: 0, n: 0 }; }
-      tot[cur].gave += gave; tot[cur].took += took; tot[cur].bal += b; tot[cur].n++;
-      bal.push([p.name, p.phone || '', p.kind === 'customer' ? K.t('customers') : K.t('suppliers'),
+      var tk = p.kind + '|' + cur;
+      if (!tot[tk]) { tot[tk] = { kind: p.kind, cur: cur, gave: 0, took: 0, bal: 0, n: 0 }; }
+      tot[tk].gave += gave; tot[tk].took += took; tot[tk].bal += b; tot[tk].n++;
+      bal.push([p.name, p.phone || '', K.t(p.kind === 'customer' ? 'mainAccount' : 'subAccount'),
         K.curName(cur), cellMoney(gave, cur), cellMoney(took, cur), cellMoney(b, cur), side, p.note || '']);
     });
-    Object.keys(tot).forEach(function (cur) {
-      var t = tot[cur];
-      bal.push([K.t('totals'), '', '', K.curName(cur), cellMoney(t.gave, cur), cellMoney(t.took, cur),
-        cellMoney(t.bal, cur), t.n + ' ' + K.t('accountsN'), '']);
+    /* 2.12: a total per account type per currency, never one total for both types */
+    Object.keys(tot).forEach(function (tk) {
+      var t = tot[tk];
+      bal.push([K.t('totals'), '', K.t(t.kind === 'customer' ? 'mainAccount' : 'subAccount'),
+        K.curName(t.cur), cellMoney(t.gave, t.cur), cellMoney(t.took, t.cur),
+        cellMoney(t.bal, t.cur), t.n + ' ' + K.t('accountsN'), '']);
     });
     /* entries + cash with real dates so Excel can sort and filter by date */
-    var ent = [[K.t('date'), K.t('name'), K.t('type'), K.t('amount'), K.t('currency'), K.t('note')]];
+    var ent = [[K.t('date'), K.t('name'), K.t('accountType'), K.t('type'), K.t('amount'),
+      K.t('currency'), K.t('note')]];
     sortedEntries().forEach(function (e) {
       if (K.isArchived(e)) { return; }
       var p = K.party(e.pid);
       var cur = (p && p.cur) || 'EGP';
-      ent.push([cellDate(e.date), p ? p.name : '', e.type === 'payment' ? K.t('gave') : K.t('took'),
+      ent.push([cellDate(e.date), p ? p.name : '',
+        p ? K.t(p.kind === 'customer' ? 'mainAccount' : 'subAccount') : '',
+        e.type === 'payment' ? K.t('gave') : K.t('took'),
         cellMoney(e.amount, cur), K.curName(cur), e.note || '']);
     });
     var csh = [[K.t('date'), K.t('type'), K.t('amount'), K.t('currency'), K.t('note')]];
@@ -4546,7 +4637,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var bytes = window.KXlsx.build(sheets);
     if (S.exporting) { return; }
     S.exporting = true;
-    var res = K.N.saveFile(window.KXlsx.toBase64(bytes), 'konnash-data-' + K.today() + '.xlsx',
+    var res = K.N.saveFile(window.KXlsx.toBase64(bytes), K.fileName('', '.xlsx'),
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     if (res !== 'started') { S.exporting = false; K.toast('xlsx: ' + res, true); }
   };
