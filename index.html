@@ -71,21 +71,24 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .tabs button.on:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:#1a73e8}
 
 /* ---------- totals ---------- */
-/* 2.25: the balances / currencies card stays pinned under the top bar while the list scrolls.
-   The wrapper is the sticky box on the accounts screen (the card is the only child there),
-   and the card itself carries it on the cash and totals screens. */
-/* 2.26: the pinned card sits flush against the header - the wrapper carries the page colour and
-   a shadow that paints the strip above it, so no list row can show through the gap */
-#totals-box,#sum-totals{position:sticky;top:var(--topbar-h, 56px);z-index:17;
-  background:#eef3fb;padding:6px 0 4px;margin-top:-6px;
-  box-shadow:0 -14px 0 0 #eef3fb, 0 22px 0 0 #eef3fb}
-#cash-totals{position:sticky;top:var(--topbar-h, 56px);z-index:17;
-  background:#eef3fb;padding:6px 0 4px;margin-top:-12px;
-  box-shadow:0 -14px 0 0 #eef3fb, 0 22px 0 0 #eef3fb}
+/* 2.29: one sticky header block holds the tabs, then the balances card, then the search row,
+   then the section row. They are siblings in normal flow inside it, so nothing is pinned over
+   anything else and there is no seam to paint over - the 22px shadows that used to cut the top
+   of the search row and of the cash pills are gone. */
+.head-block{position:sticky;top:var(--topbar-h, 56px);z-index:18;background:#eef3fb;
+  margin:0 0 8px;padding:2px 0 0}
+.head-block .tabs{background:#eef3fb;box-shadow:none;margin:0 0 8px;padding:0 4px 2px}
+.head-block #totals-box,.head-block #sum-totals,.head-block #cash-totals{position:static;top:auto;
+  background:transparent;padding:0;margin:0;box-shadow:none}
+.head-block .totals{position:static;top:auto;margin-bottom:0}
+.head-block .pills{margin:8px 0 0}
+.head-block .toolbar{position:static;top:auto;margin:8px 0 0;padding:0;background:transparent}
+.head-block .sec.stick{position:static;top:auto;margin:0 4px 0;padding:2px 0;
+  box-shadow:none;background:transparent}
+.head-block .sec.stick:before{display:none}
 #totals-box .totals,#sum-totals .totals,#cash-totals .totals{position:static}
 .totals{background:#fff;border-radius:16px;padding:12px;display:block;margin-bottom:10px;
-  box-shadow:0 -14px 0 0 #eef3fb, 0 1px 3px rgba(21,34,56,.05);
-  position:sticky;top:var(--topbar-h, 56px);z-index:17}
+  box-shadow:0 1px 3px rgba(21,34,56,.05)}
 /* 2.25: a short slide between the two account tabs */
 @keyframes slideFromRight{from{transform:translateX(30px);opacity:.45}to{transform:none;opacity:1}}
 @keyframes slideFromLeft{from{transform:translateX(-30px);opacity:.45}to{transform:none;opacity:1}}
@@ -122,6 +125,16 @@ input,select,textarea{font-family:inherit;font-size:16px}
   white-space:nowrap;flex:0 0 auto;margin-inline-start:auto;letter-spacing:-.2px}
 .sumcard .sumrest .sumline{justify-content:center;gap:6px}
 .sumcard .sumrest .sumline .cname{max-width:none}
+/* 2.29: the balances card sums every account - one line per currency with in, out, difference */
+.flowcard .flowrow{padding:7px 0;border-top:1px solid #e6eefa}
+.flowcard .flowrow:first-of-type{border-top:0;padding-top:2px}
+.flowcard .fl-name{font-size:12px;color:#7c8dab;font-weight:700;margin-bottom:3px}
+.flowcard .fl-vals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.flowcard .fl{min-width:0;text-align:center}
+.flowcard .fl span{display:block;font-size:10.5px;color:#8fa0bd;margin-bottom:1px}
+.flowcard .fl b{display:block;font-size:clamp(10px,3.2vw,14px);font-weight:800;
+  font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.2px}
+/* the search row and the section row stay flush inside the block */
 .green{color:#2e9e4f}
 .red{color:#e5484d}
 .blue{color:#1a73e8}
@@ -139,11 +152,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
 /* ---------- section head ---------- */
 .sec{display:flex;align-items:center;justify-content:space-between;margin:14px 4px 8px}
 /* 2.27: the section row (name + count + select all) parks right under the search row */
-.sec.stick{position:sticky;top:calc(var(--topbar-h, 56px) + var(--totals-h, 0px) + var(--toolbar-h, 0px));
-  z-index:15;background:#eef3fb;margin:-10px 4px 6px;padding:4px 0;box-shadow:0 -10px 0 0 #eef3fb}
-/* 2.28: the row sits flush on the search row - no dead band between them in any state */
-/* the seam above the section row is painted over, so no list row can show through */
-.sec.stick:before{content:"";position:absolute;left:-14px;right:-14px;top:-16px;height:16px;background:#eef3fb}
+/* 2.29: the section row no longer pins itself - it rides inside .head-block */
+.sec.stick{background:transparent}
 .sec h2{font-size:14px;margin:0;font-weight:800;color:#152238}
 .sec h2 span{color:#8fa0bd;font-weight:700}
 
@@ -602,12 +612,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
 /* ---------- 2.12 ---------- */
 /* the search row sticks under the top bar while the entries scroll beneath it */
-.toolbar{
-  /* 2.25: the search row parks itself under the pinned balances card, not on top of it */
-  position:sticky;top:calc(var(--topbar-h, 57px) + var(--totals-h, 0px));z-index:16;
-  background:#eef3fb;
-  background:#eef3fb;margin:0 -12px 10px;padding:6px 12px;
-}
+.toolbar{margin:0 -12px 10px;padding:6px 12px;background:#eef3fb}
 /* the one-tap clear inside the search box, only while there is text */
 .searchbox .xbtn{
   border:0;background:#eef3fb;color:#5b6f8c;border-radius:50%;width:22px;height:22px;
@@ -1708,7 +1713,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.28',
+    version: '2.29',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -1737,7 +1742,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       noSuppliers: 'لا توجد حسابات فرعية بعد', noCash: 'لا توجد معاملات بعد',
       hintAddFirst: 'اضغط إضافة حساب رئيسي للبدء', hintAddFirstSup: 'اضغط إضافة حساب فرعي للبدء',
       hintAddCash: 'اضغط دخل أو مصروف لتسجيل أول حركة',
-      noResults: 'لا نتائج', settled: 'مسدد بالكامل', remaining: 'متبقي',
+      noResults: 'لا نتائج', settled: 'مسدد بالكامل', remaining: 'متبقي', diffLbl: 'الفرق',
       newCustomer: 'حساب رئيسي جديد', newSupplier: 'حساب فرعي جديد', editCustomer: 'تعديل بيانات',
       newEntry: 'معاملة جديدة', editEntry: 'تعديل المعاملة',
       takeAmount: 'مبلغ وارد', giveAmount: 'مبلغ صادر',
@@ -1872,7 +1877,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       noSuppliers: 'No sub accounts yet', noCash: 'No transactions yet',
       hintAddFirst: 'Tap Add main account to start', hintAddFirstSup: 'Tap Add sub account to start',
       hintAddCash: 'Tap Income or Expense to record the first entry',
-      noResults: 'No matches', settled: 'Fully settled', remaining: 'Remaining',
+      noResults: 'No matches', settled: 'Fully settled', remaining: 'Remaining', diffLbl: 'Difference',
       newCustomer: 'New main account', newSupplier: 'New sub account', editCustomer: 'Edit details',
       newEntry: 'New transaction', editEntry: 'Edit transaction',
       takeAmount: 'In amount', giveAmount: 'Out amount',
@@ -2533,6 +2538,22 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     });
     return out;
   };
+  /* 2.29: every movement of the accounts in the list - what came in and what went out, per
+     currency, not the net balance of each account */
+  K.flowSplit = function (kind, inRange, list) {
+    var out = {};
+    (list || S.data.parties).forEach(function (p) {
+      if (p.kind !== kind || p.archived) { return; }
+      var c = p.cur || 'EGP';
+      if (!out[c]) { out[c] = { in: 0, out: 0 }; }
+      K.entriesLive(p.id).forEach(function (e) {
+        if (inRange && !K.monthMatches(e.date)) { return; }
+        var amt = Number(e.amount) || 0;
+        if (e.type === 'payment') { out[c].out += amt; } else { out[c].in += amt; }
+      });
+    });
+    return out;
+  };
   K.cashTotals = function (includeArchived) {
     var out = {};
     S.data.cash.forEach(function (c) {
@@ -2702,6 +2723,22 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     document.documentElement.style.setProperty('--toolbar-h', tbar ? tbar.offsetHeight + 'px' : '0px');
   };
 
+  /* 2.29: the sticky block hangs off the header height - keep it honest if the header grows
+     (a wrapped title, a font that lands late, a rotation) */
+  K.watchHeader = function () {
+    if (K._watchHeader) { return; }
+    K._watchHeader = true;
+    function fix() {
+      var tb = document.querySelector('.topbar');
+      if (tb) { document.documentElement.style.setProperty('--topbar-h', tb.offsetHeight + 'px'); }
+    }
+    window.addEventListener('resize', fix);
+    window.addEventListener('orientationchange', fix);
+    if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+      document.fonts.ready.then(fix);
+    }
+  };
+
   K.render = function () {
     var app = document.getElementById('app');
     if (!app) { return; }
@@ -2747,6 +2784,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var tbar = app.querySelector('.toolbar');
     document.documentElement.style.setProperty('--toolbar-h', tbar ? tbar.offsetHeight + 'px' : '0px');
     K.pinnedHeights();
+    K.watchHeader();
     if (v.after) { v.after(); }
     /* 2.22: a re-render drops the focused field - bring the bars back if the keyboard went */
     if (K.kbRefresh) { K.kbRefresh(); }
@@ -3247,21 +3285,26 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   /* ---------------- debts book (home) ---------------- */
   /* 2.24: the strip is built on its own so the search box can refresh it on every keystroke
      instead of waiting for a full render */
+  /* 2.29: the card sums every account of the tab - all the money that came in (وارد), all the
+     money that went out (صادر) and the difference between them, one line per currency */
   K.debtsTotals = function () {
-    var cur = K.ccyActive('debts');
     var rng = K.filtering();
     /* 2.23: while a search is on, the strip above is the total of what the search shows */
     var searchList = S.q ? K.filteredParties() : null;
-    var split = K.kindSplit(S.tab, rng, searchList)[cur] || { pos: 0, neg: 0 };
-    /* 2.11: the strip reads the money direction on both tabs — وارد is what came in (the
-       positive side, green), صادر what went out (the negative side, red). */
-    return '<div class="totals">' + ccyChips('debts', rng, searchList) +
-      '<div class="totrow">' +
-      '<div class="tot"><span class="lbl">' + K.t('mine') + '</span>' +
-      '<span class="amt green">' + K.money(split.pos, cur) + '</span></div>' +
-      '<div class="divider"></div>' +
-      '<div class="tot"><span class="lbl">' + K.t('onMe') + '</span>' +
-      '<span class="amt red">' + K.money(split.neg, cur) + '</span></div></div></div>' +
+    var flow = K.flowSplit(S.tab, rng, searchList);
+    var curs = Object.keys(flow).sort(function (a, b) { return K.curOrder(a) - K.curOrder(b); });
+    var lines = curs.length ? curs.map(function (c) {
+      var f = flow[c], diff = f.in - f.out;
+      return '<div class="flowrow">' +
+        '<div class="fl-name">' + K.esc(K.curName(c)) + '</div>' +
+        '<div class="fl-vals">' +
+        '<div class="fl tot"><span class="lbl">' + K.t('mine') + '</span><b class="amt green">' + K.money(f.in, c) + '</b></div>' +
+        '<div class="fl tot"><span class="lbl">' + K.t('onMe') + '</span><b class="amt red">' + K.money(f.out, c) + '</b></div>' +
+        '<div class="fl tot"><span class="lbl">' + K.t('diffLbl') + '</span><b class="amt ' + K.balCls(diff) + '">' +
+        K.money(diff, c) + '</b></div>' +
+        '</div></div>';
+    }).join('') : '<div class="muted">\u2014</div>';
+    return '<div class="totals flowcard">' + ccyChips('debts', rng, searchList) + lines + '</div>' +
       (rng ? '<div class="muted" style="text-align:center;font-size:11.5px;margin:-4px 0 10px">' +
         K.t('periodLabel') + ': ' + K.esc(K.rangeLabel()) + '</div>' : '');
   };
@@ -3323,9 +3366,11 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       top: storeTop(K.t('debtsBook')) + (S.select ? '' :
         '<button class="circle addtop" data-act="open-party" data-kind="' + S.tab + '" aria-label="' +
         K.esc(K.t(isCust ? 'addCustomer' : 'addSupplier')) + '">' + K.ic('plus', 18) + '</button>'),
-      tabs: tabs,
-      /* 2.27: card, then the search row, then the section row - both pinned under the card */
-      body: '<div id="totals-box">' + totals + '</div>' + pills + toolbar + sec +
+      tabs: '',
+      /* 2.29: tabs, then the balances card, then the search row, then the section row - one
+         sticky block, so the tabs stay on top and nothing is painted over anything */
+      body: '<div class="head-block">' + tabs +
+        '<div id="totals-box">' + totals + '</div>' + pills + toolbar + sec + '</div>' +
         '<div id="list-body">' + K.listBody() + '</div>',
       nav: 'debts',
       actionbar: S.select
@@ -3651,7 +3696,8 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     return {
       top: storeTop(K.t('cashBook')),
       /* 2.12: the search sits under أرشيف المعاملات and إنهاء المعاملات */
-      body: totals + balance + pills + toolbar + sec + '<div id="cash-body">' + K.cashRows() + '</div>',
+      body: '<div class="head-block">' + totals + balance + pills + toolbar + sec + '</div>' +
+        '<div id="cash-body">' + K.cashRows() + '</div>',
       nav: 'cash',
       actionbar: S.select
         ? selBar(pickedCount, 'archive-selected-cash', 'delete-selected-cash')
@@ -4020,12 +4066,12 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var all = S.data.parties.filter(function (p) { return p.kind === S.tab && !p.archived; });
     var split = K.kindSplit(S.tab, null, all);
     var totals = '<div id="sum-totals">' + K.sumTotals() + '</div>';
-    var body = totals +
+    var body = '<div class="head-block">' + totals +
       '<div class="toolbar"><div class="searchbox">' + K.ic('search', 17) +
       '<input data-act="search-summary" type="text" placeholder="' + K.esc(K.t('searchAccountName')) +
       '" value="' + K.esc(S.sq) + '">' +
       '<button type="button" class="xbtn' + (S.sq ? '' : ' hide') + '" data-act="clear-search-summary" aria-label="' +
-      K.esc(K.t('cancel')) + '">\u00D7</button></div></div>' +
+      K.esc(K.t('cancel')) + '">\u00D7</button></div></div></div>' +
       '<div id="sum-body">' + K.sumBody() + '</div>';
     return {
       top: '<button class="circle ghost" data-act="back-summary">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
