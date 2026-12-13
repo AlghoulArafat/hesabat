@@ -1636,7 +1636,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.20',
+    version: '2.21',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -1754,6 +1754,10 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       selectAll: 'تحديد الكل', unselectAll: 'إلغاء التحديد',
       deleteCashText: 'سيتم حذف الحركات المحددة نهائيًا. متابعة؟', cashDeleted: 'تم حذف الحركات',
       archivedAccounts: 'الحسابات المؤرشفة', noArchivedAccounts: 'لا توجد حسابات مؤرشفة',
+      accountsTab: 'حسابات', accountHasTxs: 'الحساب عليه حركات — احذف حركاته الأول أو أرشفه.',
+      mainAccountsReport: 'الحسابات الرئيسية', subAccountsReport: 'الحسابات الفرعية',
+      cashByCurrency: 'دفتر النقدية — حسب العملة',
+      accountDeleted: 'اتحذف الحساب',
       archiveAccountsDone: 'تمت أرشفة الحسابات', deleteAccountsText: 'سيتم حذف الحسابات المحددة وكل حركاتها نهائيًا. متابعة؟',
       accountsDeleted: 'تم حذف الحسابات', accountsN: 'حساب', entriesN: 'حركة',
       mainAccount: 'حساب رئيسي', subAccount: 'حساب فرعي', accountType: 'نوع الحساب',
@@ -1881,6 +1885,10 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       selectAll: 'Select all', unselectAll: 'Clear selection',
       deleteCashText: 'The selected movements will be deleted permanently. Continue?', cashDeleted: 'Movements deleted',
       archivedAccounts: 'Archived accounts', noArchivedAccounts: 'No archived accounts',
+      accountsTab: 'Accounts', accountHasTxs: 'This account has movements - delete them first or archive it.',
+      mainAccountsReport: 'Main accounts', subAccountsReport: 'Sub accounts',
+      cashByCurrency: 'Cash book - by currency',
+      accountDeleted: 'Account deleted',
       archiveAccountsDone: 'Accounts archived', deleteAccountsText: 'The selected accounts and every one of their movements will be deleted permanently. Continue?',
       accountsDeleted: 'Accounts deleted', accountsN: 'accounts', entriesN: 'movements',
       mainAccount: 'Main account', subAccount: 'Sub account', accountType: 'Account type',
@@ -2306,6 +2314,12 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var list = K.ccyList(kind || 'debts');
     if (list.indexOf(S.ccy) < 0) { S.ccy = list.indexOf(S.data.settings.cur) >= 0 ? S.data.settings.cur : list[0]; }
     return S.ccy;
+  };
+
+  /* the order the app lists currencies in, for any grouped report */
+  K.curOrder = function (code) {
+    for (var i = 0; i < K.CUR.length; i++) { if (K.CUR[i].code === code) { return i; } }
+    return 99;
   };
 
   K.uid = function () { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); };
@@ -2880,7 +2894,8 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     function lpStop() { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }
     document.addEventListener('pointerdown', function (ev) {
       if (S.locked || S.select) { return; }
-      var row = ev.target && ev.target.closest ? ev.target.closest('.op[data-id]') : null;
+      /* 2.21: movements, account rows and closed folders all answer a long press */
+      var row = ev.target && ev.target.closest ? ev.target.closest('.op[data-id], .row[data-id], .folder[data-id]') : null;
       if (!row) { return; }
       var root = document.getElementById('sheet-root');
       if (root && root.innerHTML !== '') { return; }
@@ -3247,9 +3262,9 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
         ? selBar(pickedCount, 'archive-selected-entries', 'delete-selected-entries')
         : '<div class="actionbar">' +
           '<button class="pos" data-act="open-entry-new" data-pid="' + K.esc(p.id) + '" data-type="debt">' +
-          K.ic('up', 17) + K.t('took') + '</button>' +
+          K.ic('plus', 17) + K.t('took') + '</button>' +
           '<button class="neg" data-act="open-entry-new" data-pid="' + K.esc(p.id) + '" data-type="payment">' +
-          K.ic('down', 17) + K.t('gave') + '</button></div>'
+          K.ic('minus', 17) + K.t('gave') + '</button></div>'
     };
   };
 
@@ -3303,7 +3318,9 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
         if (!has) { return false; }
       }
       if (!S.q) { return true; }
-      return K.match(p.name, S.q) || K.match(p.phone, S.q) || K.match(p.note, S.q);
+      /* 2.21: the list search reads the account NAME only (the note search lives inside
+         the account itself, and that one is unchanged) */
+      return K.match(p.name, S.q);
     });
     if (S.sort === 'name') {
       list.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
@@ -3486,12 +3503,13 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   }
 
   K.views.archive = function () {
-    var kind = S.archKind === 'cash' ? 'cash' : 'debts';
+    var kind = S.archKind === 'cash' ? 'cash' : (S.archKind === 'accounts' ? 'accounts' : 'debts');
     var tabs = '<div class="tabs">' +
       '<button class="' + (kind === 'debts' ? 'on' : '') + '" data-act="archive-tab" data-v="debts">' + K.t('debtsBook') + '</button>' +
       '<button class="' + (kind === 'cash' ? 'on' : '') + '" data-act="archive-tab" data-v="cash">' + K.t('cashBook') + '</button>' +
+      '<button class="' + (kind === 'accounts' ? 'on' : '') + '" data-act="archive-tab" data-v="accounts">' + K.t('accountsTab') + '</button>' +
       '</div>';
-    var items = archivedEntries(kind);
+    var items = kind === 'accounts' ? [] : archivedEntries(kind);
     var folders = '';
     if (kind === 'cash') {
       var closings = S.data.closings.slice().sort(function (a, b) { return a.closedAt < b.closedAt ? 1 : -1; });
@@ -3512,8 +3530,12 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       }
     }
     var accs = '';
-    if (kind === 'debts') {
+    if (kind === 'accounts') {
       var arch = S.data.parties.filter(function (p) { return p.archived; });
+      if (!arch.length) {
+        accs = '<div class="empty"><div class="big">' + K.ic('users', 28) + '</div><p>' +
+          K.t('noArchivedAccounts') + '</p></div>';
+      }
       if (arch.length) {
         accs = '<div class="sec"><h2>' + K.t('archivedAccounts') + ' <span>(' + arch.length + ')</span></h2></div>' +
           '<div class="list">' + arch.map(function (p) {
@@ -3529,15 +3551,20 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
           }).join('') + '</div>';
       }
     }
-    var body = accs + folders + (items.length
-      ? '<div class="sec"><h2>' + K.t('archived') + ' <span>(' + items.length + ')</span></h2></div>' +
-        '<div class="list archive-list">' + dayGroups(items) + '</div>'
-      : (kind === 'cash' && folders ? '' :
-        '<div class="empty"><div class="big">' + K.ic('archive', 28) + '</div><p>' + K.t('noArchived') + '</p></div>'));
+    var body;
+    if (kind === 'accounts') {
+      body = accs;
+    } else {
+      body = folders + (items.length
+        ? '<div class="sec"><h2>' + K.t('archived') + ' <span>(' + items.length + ')</span></h2></div>' +
+          '<div class="list archive-list">' + dayGroups(items) + '</div>'
+        : (kind === 'cash' && folders ? '' :
+          '<div class="empty"><div class="big">' + K.ic('archive', 28) + '</div><p>' + K.t('noArchived') + '</p></div>'));
+    }
 
     return {
       top: '<div class="who"><div class="txt"><h1>' + K.t('archive') + '</h1>' +
-        '<span class="sub">' + K.t(kind === 'debts' ? 'debtsBook' : 'cashBook') + '</span></div></div>' +
+        '<span class="sub">' + K.t(kind === 'debts' ? 'debtsBook' : (kind === 'cash' ? 'cashBook' : 'accountsTab')) + '</span></div></div>' +
         '<button class="circle ghost" data-act="back-archive">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>',
       tabs: tabs,
       body: body,
@@ -3713,8 +3740,18 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     }
     var body = '<div class="card" style="padding:6px 12px">' +
       card(K.t('pdfTx'), K.t('pdfTxDesc'), 'pdf-tx', 'file') +
-      card(K.t('pdfBalances'), K.t('pdfBalDesc'), 'pdf-balances', 'chart') +
-      card(K.t('pdfCash'), K.t('pdfCashDesc'), 'pdf-cash', 'wallet') +
+      /* 2.21: one report per account kind - each button writes its own file */
+      '<div class="card repcard" data-act="pdf-balances" data-kind="customer">' +
+        '<span class="ic repic">' + K.ic('chart', 20) + '</span>' +
+        '<div class="t"><div class="n">' + K.esc(K.t('pdfBalances') + ' — ' + K.t('mainAccountsReport')) + '</div>' +
+        '<div class="d">' + K.esc(K.t('pdfBalDesc')) + '</div></div>' +
+        '<span class="v">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 16) + '</span></div>' +
+      '<div class="card repcard" data-act="pdf-balances" data-kind="supplier">' +
+        '<span class="ic repic">' + K.ic('chart', 20) + '</span>' +
+        '<div class="t"><div class="n">' + K.esc(K.t('pdfBalances') + ' — ' + K.t('subAccountsReport')) + '</div>' +
+        '<div class="d">' + K.esc(K.t('pdfBalDesc')) + '</div></div>' +
+        '<span class="v">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 16) + '</span></div>' +
+      card(K.t('pdfCash') + ' — ' + K.t('cashByCurrency'), K.t('pdfCashDesc'), 'pdf-cash', 'wallet') +
       '</div>' +
       '<div class="card"><h3>' + K.t('pdfStatement') + '</h3>' +
       '<div class="hint" style="font-size:12px;color:#8fa0bd;margin-bottom:8px">' + K.t('pdfStmtDesc') + '</div>' +
@@ -3722,7 +3759,10 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       '<button class="btn primary" data-act="pdf-statement-pick">' + K.ic('file', 16) + K.t('pdfStatement') + '</button></div>' +
       '<div class="card"><h3>Excel</h3>' +
       '<div class="hint" style="font-size:12px;color:#8fa0bd;margin-bottom:8px">' + K.t('xlsxDesc') + '</div>' +
-      '<button class="btn primary" data-act="xlsx">' + K.ic('download', 16) + K.t('excel') + '</button></div>';
+      '<button class="btn primary" data-act="xlsx" data-kind="customer">' + K.ic('download', 16) +
+      K.t('excel') + ' — ' + K.t('mainAccountsReport') + '</button>' +
+      '<button class="btn primary" data-act="xlsx" data-kind="supplier" style="margin-top:8px">' + K.ic('download', 16) +
+      K.t('excel') + ' — ' + K.t('subAccountsReport') + '</button></div>';
     return {
       top: '<div class="who"><div class="txt"><h1>' + K.t('reports') + '</h1>' +
         '<span class="sub">' + K.t('reportsSub') + '</span></div></div>' +
@@ -4093,6 +4133,17 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     if (!ids.length) { K.toast(K.t('nothingSelected'), true); return; }
     var ents = 0;
     ids.forEach(function (id) { ents += K.entriesOf(id).length; });
+    /* 2.21: an account that has movements is refused - archive it, or delete its movements
+       first. Only an account with nothing on it can be deleted. */
+    if (ents > 0) {
+      K.sheet('<h2>' + K.t('confirmDelete') + '</h2>' +
+        '<p class="muted" style="font-size:13px;margin:0 0 10px;line-height:1.6">' + K.t('accountHasTxs') + '</p>' +
+        '<div class="kv"><span class="k">' + K.t('accountsN') + '</span><span class="v">' + ids.length + '</span></div>' +
+        '<div class="kv"><span class="k">' + K.t('entriesN') + '</span><span class="v">' + ents + '</span></div>' +
+        '<div style="height:12px"></div>' +
+        '<button class="btn ghost" data-act="sheet-bg">' + K.t('cancel') + '</button>');
+      return;
+    }
     K.sheet('<h2>' + K.t('confirmDelete') + '</h2>' +
       '<p class="muted" style="font-size:13px;margin:0 0 10px">' + K.t('deleteAccountsText') + '</p>' +
       '<div class="kv"><span class="k">' + K.t('accountsN') + '</span><span class="v">' + ids.length + '</span></div>' +
@@ -4949,11 +5000,14 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   };
 
   /* ---------------- balances ---------------- */
-  K.specBalances = function () {
-    var spec = head(K.t('pdfBalances'));
+  /* 2.21: the main accounts and the sub accounts are two separate reports (two files),
+     so this takes the kind it is asked for. No kind = both, kept for any old caller. */
+  K.specBalances = function (onlyKind) {
+    var spec = head(K.t('pdfBalances') +
+      (onlyKind ? ' — ' + K.t(onlyKind === 'customer' ? 'mainAccountsReport' : 'subAccountsReport') : ''));
     /* archived accounts are gone from the screen, so they are gone from here too, and
        gold is never listed twice: it has its own section below */
-    ['customer', 'supplier'].forEach(function (kind) {
+    ['customer', 'supplier'].filter(function (k) { return !onlyKind || k === onlyKind; }).forEach(function (kind) {
       var list = S.data.parties.filter(function (p) {
         return p.kind === kind && !p.archived && (p.cur || 'EGP') !== 'GOLD';
       });
@@ -5042,36 +5096,45 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       spec.blocks.push({ type: 'note', text: K.t('reportEmpty') });
       return spec;
     }
-    var rows = [], tot = {};
+    /* 2.21: one block per currency - its own movements, its own income / expense / net.
+       No currency is ever added to another one. */
+    var curs = [];
     items.forEach(function (c) {
       var cur = c.cur || 'EGP';
-      tot[cur] = tot[cur] || { in: 0, out: 0 };
-      var amt = Number(c.amount) || 0;
-      if (c.type === 'expense') { tot[cur].out += amt; } else { tot[cur].in += amt; }
-      rows.push([
-        K.fmtDate(c.date), K.curName(cur), c.note || '-',
-        c.type === 'expense' ? '' : K.num(amt, cur),
-        c.type === 'expense' ? K.num(amt, cur) : ''
-      ]);
+      if (curs.indexOf(cur) < 0) { curs.push(cur); }
     });
-    var boxes = [];
-    Object.keys(tot).forEach(function (cur) {
-      boxes.push({ label: K.t('income') + ' ' + cur, value: K.num(tot[cur].in, cur), color: 'green' });
-      boxes.push({ label: K.t('expense') + ' ' + cur, value: K.num(tot[cur].out, cur), color: 'red' });
-      boxes.push({ label: K.t('net') + ' ' + cur, value: K.num(tot[cur].in - tot[cur].out, cur),
-        color: (tot[cur].in - tot[cur].out) >= 0 ? 'green' : 'red' });
-    });
-    spec.blocks.push({ type: 'boxes', items: boxes });
-    spec.blocks.push({
-      type: 'table',
-      cols: [
-        { title: K.t('date'), w: 1.4, align: 'end' },
-        { title: K.t('currency'), w: 1.9 },
-        { title: K.t('note'), w: 3.2 },
-        { title: K.t('income'), w: 1.5, align: 'end' },
-        { title: K.t('expense'), w: 1.5, align: 'end' }
-      ],
-      rows: rows
+    curs.sort(function (a, b) { return K.curOrder(a) - K.curOrder(b); });
+    curs.forEach(function (cur) {
+      var mine = items.filter(function (c) { return (c.cur || 'EGP') === cur; });
+      var tin = 0, tout = 0;
+      var rows = mine.map(function (c) {
+        var amt = Number(c.amount) || 0;
+        if (c.type === 'expense') { tout += amt; } else { tin += amt; }
+        return [
+          K.fmtDate(c.date), c.note || '-',
+          c.type === 'expense' ? '' : K.num(amt, cur),
+          c.type === 'expense' ? K.num(amt, cur) : ''
+        ];
+      });
+      spec.blocks.push({ type: 'section', title: K.curName(cur) + ' (' + mine.length + ')' });
+      spec.blocks.push({
+        type: 'boxes',
+        items: [
+          { label: K.t('income'), value: K.num(tin, cur), color: 'green' },
+          { label: K.t('expense'), value: K.num(tout, cur), color: 'red' },
+          { label: K.t('net'), value: K.num(tin - tout, cur), color: (tin - tout) >= 0 ? 'green' : 'red' }
+        ]
+      });
+      spec.blocks.push({
+        type: 'table',
+        cols: [
+          { title: K.t('date'), w: 1.4, align: 'end' },
+          { title: K.t('note'), w: 3.6 },
+          { title: K.t('income'), w: 1.5, align: 'end' },
+          { title: K.t('expense'), w: 1.5, align: 'end' }
+        ],
+        rows: rows
+      });
     });
     return spec;
   };
@@ -5348,8 +5411,10 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   K.actions['pdf-tx'] = function () {
     K.openReport(K.specTx(), K.fileName(K.t('pdfTx'), '.pdf'));
   };
-  K.actions['pdf-balances'] = function () {
-    K.openReport(K.specBalances(), K.fileName(K.t('pdfBalances'), '.pdf'));
+  K.actions['pdf-balances'] = function (el) {
+    var kind = el && el.getAttribute ? (el.getAttribute('data-kind') || '') : '';
+    K.openReport(K.specBalances(kind || undefined),
+      K.fileName(K.t('pdfBalances') + (kind ? ' ' + K.t(kind === 'customer' ? 'mainAccountsReport' : 'subAccountsReport') : ''), '.pdf'));
   };
   K.actions['pdf-cash'] = function () {
     K.openReport(K.specCash(), K.fileName(K.t('pdfCash'), '.pdf'));
@@ -5371,7 +5436,9 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   function cellMoney(n, cur) { return { t: K.curDec(cur) === 3 ? 'money3' : 'money', v: Number(n) || 0 }; }
   function cellDate(iso) { return { t: 'date', v: iso }; }
 
-  K.actions['xlsx'] = function () {
+  K.actions['xlsx'] = function (el) {
+    /* 2.21: the same split as the PDF - one workbook per account kind */
+    var kind = el && el.getAttribute ? (el.getAttribute('data-kind') || '') : '';
     if (!K.N) { K.toast('no native', true); return; }
     if (!window.KXlsx) { K.logErr('xlsx', 'missing'); K.toast(K.t('exportFailed'), true); return; }
     /* balances: the balance column is a number, the state has its own column and the
@@ -5381,6 +5448,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var tot = {};
     S.data.parties.forEach(function (p) {
       if (p.archived) { return; }
+      if (kind && p.kind !== kind) { return; }
       var cur = p.cur || 'EGP';
       var gave = 0, took = 0;
       K.entriesLive(p.id).forEach(function (e) {
@@ -5408,6 +5476,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     sortedEntries().forEach(function (e) {
       if (K.isArchived(e)) { return; }
       var p = K.party(e.pid);
+      if (kind && (!p || p.kind !== kind)) { return; }
       var cur = (p && p.cur) || 'EGP';
       ent.push([cellDate(e.date), p ? p.name : '',
         p ? K.t(p.kind === 'customer' ? 'mainAccount' : 'subAccount') : '',
@@ -5427,7 +5496,9 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       { name: S.lang === 'ar' ? 'الحركات' : 'Entries', rows: ent },
       { name: S.lang === 'ar' ? 'الصندوق' : 'Cash', rows: csh }
     ];
-    var goldP = S.data.parties.filter(function (p) { return !p.archived && (p.cur || 'EGP') === 'GOLD'; });
+    var goldP = S.data.parties.filter(function (p) {
+      return !p.archived && (p.cur || 'EGP') === 'GOLD' && (!kind || p.kind === kind);
+    });
     if (goldP.length) {
       var gs = [[K.t('name'), K.t('type'), K.t('currency'), K.t('took'), K.t('gave'), K.t('balance'), K.t('note')]];
       goldP.forEach(function (p) {
@@ -5443,7 +5514,8 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var bytes = window.KXlsx.build(sheets);
     if (S.exporting) { return; }
     S.exporting = true;
-    var res = K.N.saveFile(window.KXlsx.toBase64(bytes), K.fileName('', '.xlsx'),
+    var res = K.N.saveFile(window.KXlsx.toBase64(bytes),
+      K.fileName(kind ? K.t(kind === 'customer' ? 'mainAccountsReport' : 'subAccountsReport') : '', '.xlsx'),
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     if (res !== 'started') { S.exporting = false; K.logErr('xlsx', res); K.toast(K.t('exportFailed'), true); }
   };
