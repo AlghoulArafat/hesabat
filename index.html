@@ -1636,7 +1636,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.21',
+    version: '2.22',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -2613,6 +2613,8 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var tb = app.querySelector('.topbar');
     if (tb) { document.documentElement.style.setProperty('--topbar-h', tb.offsetHeight + 'px'); }
     if (v.after) { v.after(); }
+    /* 2.22: a re-render drops the focused field - bring the bars back if the keyboard went */
+    if (K.kbRefresh) { K.kbRefresh(); }
   };
 
   /* ---------- lock ---------- */
@@ -2838,18 +2840,42 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
         t = t.parentNode;
       }
     });
-    /* 2.12: while the keyboard is open the bottom bar and the add button stay behind it */
+    /* 2.12: while the keyboard is open the bottom bar and the add button stay behind it.
+       2.22: every writing field counts, not just the two list searches - the account screen's
+       own note search (and any other input) hides the وارد / صادر buttons too. */
     function kbd(on) {
       if (document.body) { document.body.classList.toggle('kbd', !!on); }
     }
-    document.addEventListener('focusin', function (ev) {
-      var a = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-act') : '';
-      if (a === 'search' || a === 'search-cash') { kbd(true); }
-    });
+    K.kbField = function (t) {
+      if (!t || !t.tagName) { return false; }
+      if (t.tagName === 'TEXTAREA') { return true; }
+      if (t.tagName !== 'INPUT') { return false; }
+      var ty = String(t.type || 'text').toLowerCase();
+      return ty !== 'checkbox' && ty !== 'radio' && ty !== 'button' && ty !== 'submit' &&
+        ty !== 'range' && ty !== 'file' && ty !== 'color';
+    };
+    /* the keyboard is up when a writing field holds the focus, or when the visual viewport
+       shrank (Android WebView with adjustResize reports the keyboard as lost height) */
+    K.kbRefresh = function (el) {
+      var a = el || document.activeElement;
+      var open = K.kbField(a);
+      if (!open && window.visualViewport && window.visualViewport.height) {
+        open = (window.innerHeight - window.visualViewport.height) > 120;
+      }
+      kbd(open);
+      return open;
+    };
+    document.addEventListener('focusin', function (ev) { K.kbRefresh(ev.target); });
     document.addEventListener('focusout', function (ev) {
-      var a = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-act') : '';
-      if (a === 'search' || a === 'search-cash') { kbd(false); }
+      /* the keyboard is gone the moment the focus leaves a writing field; the timeout covers
+         the case where the focus only moves on to the next field */
+      var next = document.activeElement;
+      if (!K.kbField(next) || next === ev.target) { kbd(false); }
+      setTimeout(function () { K.kbRefresh(); }, 0);
     });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', function () { K.kbRefresh(); });
+    }
     /* 2.13: closing the keyboard also leaves the search box, so the hidden bars come back.
        The typed text stays and the list stays filtered - only the focus goes. */
     var vvBase = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
@@ -3090,7 +3116,9 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       '<button type="button" class="xbtn' + (S.q ? '' : ' hide') + '" data-act="clear-search" aria-label="' +
       K.esc(K.t('cancel')) + '">×</button></div>' +
       monthChip() +
-      '<button class="circle ghost" data-act="pdf-tx">' + K.ic('file', 19) + '</button>' +
+      /* 2.22: the preview follows the tab - main accounts on one tab, sub accounts on the other */
+      '<button class="circle ghost" data-act="pdf-balances" data-kind="' + S.tab + '" aria-label="' +
+        K.esc(K.t(isCust ? 'mainAccountsReport' : 'subAccountsReport')) + '">' + K.ic('file', 19) + '</button>' +
       /* landscape only: the add button lives in this row instead of floating over the
          list, where it used to sit on the first row's avatar */
       (S.select ? '' : '<button class="circle addbtn" data-act="open-party" data-kind="' + S.tab + '" ' +
