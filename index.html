@@ -1636,7 +1636,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.19',
+    version: '2.20',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -2876,7 +2876,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     }, { passive: true });
     /* 2.19: a long press on a movement row (account statement or cash book) starts the
        selection with that row already picked; the click that follows the press is swallowed */
-    var lpTimer = null, lpFired = false;
+    var lpTimer = null, lpRowId = null;
     function lpStop() { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }
     document.addEventListener('pointerdown', function (ev) {
       if (S.locked || S.select) { return; }
@@ -2886,10 +2886,12 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       if (root && root.innerHTML !== '') { return; }
       lpTimer = setTimeout(function () {
         lpTimer = null;
-        lpFired = true;
+        /* 2.20: only the click that lands on THIS row is swallowed - every other control
+           (cancel, delete, archive, the nav) has to answer the first tap */
+        lpRowId = row.getAttribute('data-id');
         S.select = true;
         S.picked = {};
-        S.picked[row.getAttribute('data-id')] = 1;
+        S.picked[lpRowId] = 1;
         K.render();
         try { if (navigator.vibrate) { navigator.vibrate(12); } } catch (e) { }
       }, 480);
@@ -2901,8 +2903,11 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       if (lpTimer && (Math.abs(ev.movementX || 0) + Math.abs(ev.movementY || 0)) > 6) { lpStop(); }
     }, true);
     document.addEventListener('click', function (ev) {
-      if (!lpFired) { return; }
-      lpFired = false;
+      if (!lpRowId) { return; }
+      var id = lpRowId;
+      lpRowId = null;
+      var row = ev.target && ev.target.closest ? ev.target.closest('.op[data-id]') : null;
+      if (!row || row.getAttribute('data-id') !== id) { return; }
       ev.stopPropagation();
       ev.preventDefault();
     }, true);
