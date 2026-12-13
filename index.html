@@ -41,7 +41,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
   display:flex;align-items:center;gap:10px;
   border-bottom:1px solid #e6eefa;
 }
-.topbar .who{flex:1;min-width:0;display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.topbar .who{flex:1;min-width:0;display:flex;align-items:center;gap:8px;justify-content:flex-start}
 .topbar .who .txt{min-width:0}
 .topbar h1{font-size:16px;margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#152238}
 .topbar .sub{display:block;font-size:11.5px;color:#6b7f9b;font-weight:400;margin-top:1px}
@@ -66,7 +66,29 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .tabs button.on:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:#1a73e8}
 
 /* ---------- totals ---------- */
-.totals{background:#fff;border-radius:16px;padding:12px;display:block;margin-bottom:10px;box-shadow:0 1px 3px rgba(21,34,56,.05)}
+/* 2.25: the balances / currencies card stays pinned under the top bar while the list scrolls.
+   The wrapper is the sticky box on the accounts screen (the card is the only child there),
+   and the card itself carries it on the cash and totals screens. */
+/* 2.26: the pinned card sits flush against the header - the wrapper carries the page colour and
+   a shadow that paints the strip above it, so no list row can show through the gap */
+#totals-box,#sum-totals{position:sticky;top:var(--topbar-h, 56px);z-index:17;
+  background:#eef3fb;padding:6px 0 4px;margin-top:-6px;
+  box-shadow:0 -14px 0 0 #eef3fb, 0 22px 0 0 #eef3fb}
+#cash-totals{position:sticky;top:var(--topbar-h, 56px);z-index:17;
+  background:#eef3fb;padding:6px 0 4px;margin-top:-12px;
+  box-shadow:0 -14px 0 0 #eef3fb, 0 22px 0 0 #eef3fb}
+#totals-box .totals,#sum-totals .totals,#cash-totals .totals{position:static}
+.totals{background:#fff;border-radius:16px;padding:12px;display:block;margin-bottom:10px;
+  box-shadow:0 -14px 0 0 #eef3fb, 0 1px 3px rgba(21,34,56,.05);
+  position:sticky;top:var(--topbar-h, 56px);z-index:17}
+/* 2.25: a short slide between the two account tabs */
+@keyframes slideFromRight{from{transform:translateX(30px);opacity:.45}to{transform:none;opacity:1}}
+@keyframes slideFromLeft{from{transform:translateX(-30px);opacity:.45}to{transform:none;opacity:1}}
+.content.slide-fromright{animation:slideFromRight .26s ease-out}
+.content.slide-fromleft{animation:slideFromLeft .26s ease-out}
+/* the archive button in the tabs row */
+.tabs .tabact{margin-inline-start:auto;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:#1a73e8}
+.tabs .tabact span{font-weight:700}
 .totals .tot{flex:1;text-align:center;min-width:0}
 .totals .divider{width:1px;background:#e6eefa;margin:2px 6px}
 .totals .lbl{font-size:12px;color:#7c8dab;display:block;margin-bottom:3px;white-space:nowrap}
@@ -134,7 +156,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
 /* ---------- fab pill ---------- */
 .fab{
-  position:fixed;inset-inline-start:16px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:30;
+  position:fixed;inset-inline-end:16px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:30;
   background:#1a73e8;color:#fff;border:0;border-radius:26px;padding:12px 18px;
   display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;
   box-shadow:0 8px 22px rgba(26,115,232,.35);
@@ -538,7 +560,9 @@ input,select,textarea{font-family:inherit;font-size:16px}
 /* ---------- 2.12 ---------- */
 /* the search row sticks under the top bar while the entries scroll beneath it */
 .toolbar{
-  position:sticky;top:var(--topbar-h, 57px);z-index:16;
+  /* 2.25: the search row parks itself under the pinned balances card, not on top of it */
+  position:sticky;top:calc(var(--topbar-h, 57px) + var(--totals-h, 0px));z-index:16;
+  background:#eef3fb;
   background:#eef3fb;margin:0 -12px 10px;padding:6px 12px;
 }
 /* the one-tap clear inside the search box, only while there is text */
@@ -1641,7 +1665,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.24',
+    version: '2.26',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -1946,6 +1970,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H19v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H19v3H6.5A2.5 2.5 0 0 1 4 20.5z"/>',
     wallet: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18"/><circle cx="17" cy="15" r="1.2"/>',
     gear: '<circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
+    bank: '<path d="M3 9.6 12 4l9 5.6"/><path d="M5.4 11v6.6M9.8 11v6.6M14.2 11v6.6M18.6 11v6.6"/><path d="M3 20.4h18"/>',
     shop: '<path d="M3.6 9.4h16.8V20a1 1 0 0 1-1 1H4.6a1 1 0 0 1-1-1z"/><path d="M2.6 9.4 4.7 4.2a1 1 0 0 1 .9-.6h12.8a1 1 0 0 1 .9.6l2.1 5.2"/><path d="M9.2 21v-5.2h5.6V21"/>',
     eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
     eyeoff: '<path d="M4 4l16 16"/><path d="M9.9 5.9A9.6 9.6 0 0 1 12 5.8c6 0 9.5 6.2 9.5 6.2a16 16 0 0 1-3 3.7"/><path d="M6.4 7.6A16 16 0 0 0 2.5 12S6 18.2 12 18.2c1.4 0 2.6-.3 3.7-.8"/><path d="M10.2 10.3a2.8 2.8 0 0 0 3.7 3.7"/>',
@@ -2645,12 +2670,25 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       (v.fab.label ? '' : ' icononly') +
       '" data-act="' + v.fab.act + '"' +
       (v.fab.attrs || '') + '>' + K.ic(v.fab.icon || 'plus', 18) + '<span>' + K.esc(v.fab.label || '') + '</span></button>' : '';
+    var slide = S.slide || '';
+    S.slide = '';
     app.innerHTML = top + (v.tabs || '') +
-      '<div class="content' + (v.nav === false ? ' nonav' : '') + (bar ? ' withbar' : '') + '">' + v.body + '</div>' +
+      '<div class="content' + (v.nav === false ? ' nonav' : '') + (bar ? ' withbar' : '') +
+      (slide ? ' slide-' + slide : '') + '">' + v.body + '</div>' +
       bar + nav + fab;
+    if (slide) {
+      var cv = app.querySelector('.content');
+      if (cv) {
+        cv.addEventListener('animationend', function () { cv.classList.remove('slide-' + slide); });
+      }
+    }
     /* 2.12: the search row sticks right under the top bar, whatever its height */
     var tb = app.querySelector('.topbar');
     if (tb) { document.documentElement.style.setProperty('--topbar-h', tb.offsetHeight + 'px'); }
+    /* 2.25: how tall the pinned balances card is, so the search row can sit right under it */
+    var tbox = app.querySelector('#totals-box') || app.querySelector('#sum-totals') ||
+      app.querySelector('#cash-totals') || app.querySelector('.totals');
+    document.documentElement.style.setProperty('--totals-h', tbox ? tbox.offsetHeight + 'px' : '0px');
     if (v.after) { v.after(); }
     /* 2.22: a re-render drops the focused field - bring the bars back if the keyboard went */
     if (K.kbRefresh) { K.kbRefresh(); }
@@ -2856,6 +2894,8 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       } else if (act === 'search-summary') {
         S.sq = ev.target.value;
         K.xbtn(ev.target.value);
+        var sbox = document.getElementById('sum-totals');
+        if (sbox && K.sumTotals) { sbox.innerHTML = K.sumTotals(); }
         var sb = document.getElementById('sum-body');
         if (sb && K.sumBody) { sb.innerHTML = K.sumBody(); }
       } else if (act === 'search-party') {
@@ -2962,6 +3002,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       }
       if (S.view !== 'debts') { return; }
       S.tab = (S.tab === 'customer') ? 'supplier' : 'customer';
+      S.slide = (S.tab === 'supplier') ? 'fromright' : 'fromleft';
       S.q = '';
       K.render();
     }, { passive: true });
@@ -3026,9 +3067,10 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     return '<button class="circle ghost" data-act="toggle-hide">' + K.ic(S.hide ? 'eyeoff' : 'eye', 19) + '</button>';
   }
   function storeTop(sub) {
-    return '<div class="who"><div class="txt"><h1>' + K.esc(K.storeName()) + '</h1>' +
-      '<span class="sub">' + K.esc(sub) + '</span></div>' +
-      '<span class="shop">' + K.ic('shop', 19) + '</span></div>' + eyeBtn();
+    /* 2.25: the activity icon is a bank and sits at the far right, the name beside it */
+    return '<div class="who"><span class="shop">' + K.ic('bank', 19) + '</span>' +
+      '<div class="txt"><h1>' + K.esc(K.storeName()) + '</h1>' +
+      '<span class="sub">' + K.esc(sub) + '</span></div></div>' + eyeBtn();
   }
   /* currency chips: every currency on screen with its own balance, never summed */
   function cashTotalsFor(cur) {
@@ -3060,10 +3102,23 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
         '<span class="cb">' + K.money(bal, c).replace(' ' + K.curSym(c), '') + '</span></button>';
     }).join('') + '</div>';
   }
+  /* 2.25: the month filter is the calendar alone - the range lives in its label */
   function monthChip() {
     var on = S.month && S.month !== 'all';
-    return '<button class="chipbtn' + (on ? ' on' : '') + '" data-act="open-month">' +
-      K.ic('cal', 15) + '<span>' + K.esc(K.rangeLabel()) + '</span></button>';
+    return '<button class="circle ghost' + (on ? ' on' : '') + '" data-act="open-month" ' +
+      'aria-label="' + K.esc(K.t('month') + ': ' + K.rangeLabel()) + '">' + K.ic('cal', 18) + '</button>';
+  }
+  /* 2.25: the sort filter is an icon beside the calendar */
+  function sortBtn() {
+    return '<button class="circle ghost" data-act="open-sort" aria-label="' +
+      K.esc(K.t('sortBy') + ': ' + K.t(S.sort === 'name' ? 'sortName' : (S.sort === 'newest' ? 'sortDate' : 'sortBalance'))) +
+      '">' + K.ic('filter', 18) + '</button>';
+  }
+  /* 2.25: the selection switch lives outside the search box, at the far right of the row */
+  function selBtn() {
+    return '<button class="circle ghost' + (S.select ? ' on' : '') + '" data-act="' +
+      (S.select ? 'cancel-select' : 'start-select') + '" aria-label="' +
+      K.esc(K.t(S.select ? 'cancelSelect' : 'selectMode')) + '">' + K.ic('check', 18) + '</button>';
   }
   function pickMark(id) {
     var on = !!S.picked[id];
@@ -3150,29 +3205,27 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var isCust = S.tab === 'customer';
     /* the counter says how many rows are actually on screen (search + range) */
     var count = K.filteredParties().length;
+    /* 2.25: the archive sits in the same row as the two tabs */
     var tabs = '<div class="tabs">' +
       '<button class="' + (isCust ? 'on' : '') + '" data-act="tab" data-v="customer">' + K.t('customers') + '</button>' +
       '<button class="' + (!isCust ? 'on' : '') + '" data-act="tab" data-v="supplier">' + K.t('suppliers') + '</button>' +
+      '<button class="tabact" data-act="open-archive" data-kind="debts">' + K.ic('archive', 16) +
+      '<span>' + K.t('archive') + '</span></button>' +
       '</div>';
-    var pills = '<div class="pills">' +
-      '<button data-act="open-archive" data-kind="debts">' + K.ic('archive', 16) + K.t('archive') + '</button>' +
-      '</div>';
+    var pills = '';
     var totals = K.debtsTotals();
     var sec = '<div class="sec"><h2>' + K.t(isCust ? 'customersCount' : 'suppliersCount') +
       ' <span>(' + count + ')</span></h2>' +
-      (S.select
-        ? selAllBtn(K.visiblePartyIds()) +
-          '<button class="tinybtn" data-act="cancel-select">' + K.t('cancelSelect') + '</button>'
-        : '<button class="tinybtn" data-act="start-select">' + K.t('selectMode') + '</button>' +
-          '<button class="tinybtn" data-act="open-sort">' + K.t('sortBy') + ': ' +
-          K.t(S.sort === 'name' ? 'sortName' : (S.sort === 'newest' ? 'sortDate' : 'sortBalance')) + '</button>') +
+      (S.select ? selAllBtn(K.visiblePartyIds()) +
+        '<button class="tinybtn" data-act="cancel-select">' + K.t('cancelSelect') + '</button>' : '') +
       '</div>';
     var toolbar = '<div class="toolbar">' +
+      selBtn() +
       '<div class="searchbox">' + K.ic('search', 17) +
       '<input data-act="search" type="text" placeholder="' + K.esc(K.t('searchCustomers')) + '" value="' + K.esc(S.q) + '">' +
       '<button type="button" class="xbtn' + (S.q ? '' : ' hide') + '" data-act="clear-search" aria-label="' +
       K.esc(K.t('cancel')) + '">×</button></div>' +
-      monthChip() +
+      monthChip() + sortBtn() +
       /* 2.22: the preview follows the tab - main accounts on one tab, sub accounts on the other */
       '<button class="circle ghost" data-act="pdf-balances" data-kind="' + S.tab + '" aria-label="' +
         K.esc(K.t(isCust ? 'mainAccountsReport' : 'subAccountsReport')) + '">' + K.ic('file', 19) + '</button>' +
@@ -3334,14 +3387,13 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var pickedCount = Object.keys(S.picked).length;
 
     return {
-      top: '<div class="who"><div class="txt"><h1>' + K.esc(p.name) + '</h1>' +
-        '<span class="sub">' + K.t(p.kind === 'customer' ? 'customers' : 'suppliers') + ' · ' + K.esc(K.curName(cur)) + '</span></div></div>' +
-        '<button class="circle ghost" data-act="back">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>',
+      top: '<button class="circle ghost" data-act="back">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
+        '<div class="who"><div class="txt"><h1>' + K.esc(p.name) + '</h1>' +
+        '<span class="sub">' + K.t(p.kind === 'customer' ? 'customers' : 'suppliers') + ' · ' + K.esc(K.curName(cur)) + '</span></div></div>',
       body: card + '<div class="sec"><h2>' + K.t('operations') + ' <span>(' +
         (pq ? rows.shown + ' / ' + rows.total : rows.total) + ')</span></h2>' +
-        (entries.length ? '<button class="tinybtn" data-act="' + (S.select ? 'cancel-select' : 'start-select') + '">' +
-          K.t(S.select ? 'cancelSelect' : 'selectMode') + '</button>' : '') + '</div>' +
-        (entries.length ? '<div class="toolbar"><div class="searchbox">' + K.ic('search', 17) +
+        (S.select ? '<button class="tinybtn" data-act="cancel-select">' + K.t('cancelSelect') + '</button>' : '') + '</div>' +
+        (entries.length ? '<div class="toolbar">' + selBtn() + '<div class="searchbox">' + K.ic('search', 17) +
           '<input data-act="search-party" type="text" placeholder="' + K.esc(K.t('searchNote')) +
           '" value="' + K.esc(S.pq || '') + '">' +
           '<button type="button" class="xbtn' + (S.pq ? '' : ' hide') + '" data-act="clear-search-party" aria-label="' +
@@ -3493,6 +3545,8 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       '<div class="divider"></div>' +
       '<div class="tot"><span class="lbl">' + K.t('expense') + '</span>' +
       '<span class="amt red">' + K.money(t.out, cur) + '</span></div></div></div>';
+    /* 2.26: the cash card is pinned the same way as the accounts card */
+    totals = '<div id="cash-totals">' + totals + '</div>';
     var balance = '<div style="text-align:center;margin:-2px 0 10px">' +
       '<span class="muted" style="font-size:12.5px">' + K.t('balance') + ' </span>' +
       '<span style="font-weight:800;font-size:15px" class="' + ((t.in - t.out) >= 0 ? 'green' : 'red') + '">' +
@@ -3503,6 +3557,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       '<button type="button" class="xbtn' + (S.cq ? '' : ' hide') + '" data-act="clear-search-cash" aria-label="' +
       K.esc(K.t('cancel')) + '">×</button></div>' +
       monthChip() + '</div>';
+    toolbar = '<div class="toolbar">' + selBtn() + toolbar.replace('<div class="toolbar">', '');
     var pills = '<div class="pills">' +
       '<button data-act="open-archive" data-kind="cash">' + K.ic('archive', 16) + K.t('archive') + '</button>' +
       '<button data-act="close-txs">' + K.ic('folder', 16) + K.t('closeTxs') + '</button>' +
@@ -3511,8 +3566,8 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var open = K.visibleCashIds().length;
     var sec = '<div class="sec"><h2>' + K.t('txs') + ' (' + K.esc(K.curSym(cur)) + ') <span>(' + open + ')</span></h2>' +
       (S.select ? selAllBtn(K.visibleCashIds()) : '') +
-      (open ? '<button class="tinybtn" data-act="' + (S.select ? 'cancel-select' : 'start-select') + '">' +
-        K.t(S.select ? 'cancelSelect' : 'selectMode') + '</button>' : '') + '</div>';
+      (S.select ? '<button class="tinybtn" data-act="cancel-select">' + K.t('cancelSelect') + '</button>' : '') +
+      '</div>';
     var pickedCount = Object.keys(S.picked).length;
 
     return {
@@ -3653,9 +3708,9 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     }
 
     return {
-      top: '<div class="who"><div class="txt"><h1>' + K.t('archive') + '</h1>' +
-        '<span class="sub">' + K.t(kind === 'debts' ? 'debtsBook' : (kind === 'cash' ? 'cashBook' : 'accountsTab')) + '</span></div></div>' +
-        '<button class="circle ghost" data-act="back-archive">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>',
+      top: '<button class="circle ghost" data-act="back-archive">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
+        '<div class="who"><div class="txt"><h1>' + K.t('archive') + '</h1>' +
+        '<span class="sub">' + K.t(kind === 'debts' ? 'debtsBook' : (kind === 'cash' ? 'cashBook' : 'accountsTab')) + '</span></div></div>',
       tabs: tabs,
       body: body,
       nav: false,
@@ -3849,10 +3904,12 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
           K.t(S.sq ? 'noResults' : 'noOps') + '</p></div>');
   };
 
-  K.views.summary = function () {
-    var isCust = S.tab === 'customer';
+  /* 2.25: the totals of the page follow the search on every keystroke, like the strip */
+  K.sumTotals = function () {
     var all = S.data.parties.filter(function (p) { return p.kind === S.tab && !p.archived; });
-    var split = K.kindSplit(S.tab, null, all);
+    var q = String(S.sq || '').toLowerCase();
+    var shown = q ? all.filter(function (p) { return String(p.name).toLowerCase().indexOf(q) >= 0; }) : all;
+    var split = K.kindSplit(S.tab, null, shown);
     var curs = Object.keys(split).sort(function (a, b) { return K.curOrder(a) - K.curOrder(b); });
     function lines(key, cls) {
       if (!curs.length) { return '<div class="muted">\u2014</div>'; }
@@ -3861,11 +3918,18 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
           '<span class="amt ' + cls + '">' + K.money(split[c][key] || 0, c) + '</span></div>';
       }).join('');
     }
-    var totals = '<div class="totals"><div class="totrow">' +
+    return '<div class="totals"><div class="totrow">' +
       '<div class="tot"><span class="lbl">' + K.t('mine') + '</span>' + lines('pos', 'green') + '</div>' +
       '<div class="divider"></div>' +
       '<div class="tot"><span class="lbl">' + K.t('onMe') + '</span>' + lines('neg', 'red') + '</div>' +
       '</div></div>';
+  };
+
+  K.views.summary = function () {
+    var isCust = S.tab === 'customer';
+    var all = S.data.parties.filter(function (p) { return p.kind === S.tab && !p.archived; });
+    var split = K.kindSplit(S.tab, null, all);
+    var totals = '<div id="sum-totals">' + K.sumTotals() + '</div>';
     var body = totals +
       '<div class="toolbar"><div class="searchbox">' + K.ic('search', 17) +
       '<input data-act="search-summary" type="text" placeholder="' + K.esc(K.t('searchAccountName')) +
@@ -3874,12 +3938,11 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       K.esc(K.t('cancel')) + '">\u00D7</button></div></div>' +
       '<div id="sum-body">' + K.sumBody() + '</div>';
     return {
-      top: '<div class="who">' +
-        '<button class="circle ghost" data-act="back-summary">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
-        '<div class="txt"><h1>' + K.t(isCust ? 'summaryMain' : 'summarySub') + '</h1>' +
-        '<span class="sub">' + K.t('summaryTitle') + '</span></div>' +
+      top: '<button class="circle ghost" data-act="back-summary">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
+        '<div class="who"><div class="txt"><h1>' + K.t(isCust ? 'summaryMain' : 'summarySub') + '</h1>' +
+        '<span class="sub">' + K.t('summaryTitle') + '</span></div></div>' +
         '<button class="circle ghost" data-act="pdf-summary" aria-label="' + K.esc(K.t('savePdf')) + '">' +
-        K.ic('file', 19) + '</button></div>',
+        K.ic('file', 19) + '</button>',
       body: body,
       nav: 'debts'
     };
@@ -3923,9 +3986,9 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       '<button class="btn primary" data-act="xlsx" data-kind="supplier" style="margin-top:8px">' + K.ic('download', 16) +
       K.t('excel') + ' — ' + K.t('subAccountsReport') + '</button></div>';
     return {
-      top: '<div class="who"><div class="txt"><h1>' + K.t('reports') + '</h1>' +
-        '<span class="sub">' + K.t('reportsSub') + '</span></div></div>' +
-        '<button class="circle ghost" data-act="back-settings">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>',
+      top: '<button class="circle ghost" data-act="back-settings">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
+        '<div class="who"><div class="txt"><h1>' + K.t('reports') + '</h1>' +
+        '<span class="sub">' + K.t('reportsSub') + '</span></div></div>',
       body: body,
       nav: false
     };
@@ -4082,7 +4145,10 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   A['tab'] = function (el) {
     /* 2.23: changing the tab drops the selection - nothing is archived or deleted by it */
     if (S.select) { S.select = false; S.picked = {}; }
-    S.tab = el.getAttribute('data-v');
+    var to = el.getAttribute('data-v');
+    /* 2.25: a short slide that shows which way the tabs moved */
+    if (to !== S.tab) { S.slide = (to === 'supplier') ? 'fromright' : 'fromleft'; }
+    S.tab = to;
     S.q = '';
     K.render();
   };
