@@ -1,0 +1,145 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>سجل الحسابات</title>
+<link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script><script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script>
+<script src="../app/assets/local.js"></script><script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* render harness for the delivery screenshots (2.12):
+   test/shot.html?s=home|sup|supcard|entry|month|jod|report|names|archive|search|sticky|cash|kbd */
+var S = window.K.S;
+var p = new URLSearchParams(location.search);
+var screen = p.get('s') || 'home';
+function q(s) { return document.querySelector(s); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function pick(code) {
+  click(q('#f-cur-btn'));
+  var b = Array.prototype.slice.call(document.querySelectorAll('#f-cur-menu .dditem')).filter(function (x) { return x.getAttribute('data-v') === code; })[0];
+  click(b);
+}
+function setVal(id, v) { var e = document.getElementById(id); if (e) { e.value = v; } }
+var chain = [];
+function then(fn, ms) { chain.push([fn, ms || 220]); }
+
+then(function () {
+  S.data = K.normalize(window.SEED);
+  S.lang = 'ar'; S.view = 'debts'; S.tab = 'customer'; S.month = 'all'; S.ccy = 'EGP';
+  S.q = ''; S.cq = ''; S.select = false; S.picked = {}; S.locked = false; S.histDepth = 0;
+  K.render();
+}, 250);
+
+if (screen === 'sup') {
+  then(function () { S.tab = 'supplier'; K.render(); });
+} else if (screen === 'supcard') {
+  then(function () { K.go('party', { partyId: 's1' }); });
+} else if (screen === 'entry') {
+  then(function () { K.go('party', { partyId: 's1' }); });
+  then(function () { click(q('.actionbar [data-act=open-entry-new][data-type=debt]')); });
+} else if (screen === 'month') {
+  then(function () { click(q('.chipbtn[data-act=open-month]')); });
+} else if (screen === 'jod') {
+  then(function () { click(q('.fab')); }, 260);
+  then(function () { pick('JOD'); }, 260);
+  then(function () {
+    setVal('f-name', 'حساب دينار');
+    ['1', '0', '0', '0'].forEach(function (k) { click(q('.pad button[data-k="' + k + '"]')); });
+    document.getElementById('f-cur').value = 'EGP';
+  }, 260);
+  then(function () { click(q('.sheet form button[type=submit]')); }, 400);
+} else if (screen === 'report') {
+  then(function () { K.openReport(K.specTx(), K.fileName('', '.pdf')); }, 400);
+} else if (screen === 'names') {
+  then(function () {
+    var names = [];
+    var ro = K.openReport, sf = K.N.saveFile, bk = K.N.backup;
+    K.openReport = function (s, n) { names.push(n); };
+    K.N.saveFile = function (b, n) { names.push(n); return 'started'; };
+    K.N.backup = function (j, n) { names.push(n); return 'started'; };
+    K.actions['pdf-tx'](); K.actions['pdf-balances'](); K.actions['pdf-cash']();
+    K.actions['pdf-statement']({ getAttribute: function () { return 'p1'; } });
+    S.exporting = false; K.actions['xlsx']();
+    S.exporting = false; K.actions['backup']();
+    K.openReport = ro; K.N.saveFile = sf; K.N.backup = bk;
+    var rows = names.map(function (n) {
+      return '<div class="row"><div class="main"><div class="nm" dir="ltr">' + n + '</div></div></div>';
+    }).join('');
+    document.getElementById('app').innerHTML =
+      '<div class="topbar"><div class="who"><div class="txt"><h1>أسماء الملفات المحفوظة</h1>' +
+      '<span class="sub">سجل الحسابات + تاريخ اليوم</span></div></div></div>' +
+      '<div class="content nonav"><div class="list">' + rows + '</div></div>';
+  }, 400);
+} else if (screen === 'archive') {
+  then(function () { S.view = 'archive'; S.archKind = 'debts'; K.render(); });
+} else if (screen === 'search') {
+  then(function () { S.q = 'أحمد'; K.render(); });
+} else if (screen === 'sticky') {
+  then(function () { window.scrollTo(0, 520); }, 400);
+} else if (screen === 'cash') {
+  then(function () { K.go('cash'); });
+} else if (screen === 'kbd-cash') {
+  then(function () { K.go('cash'); }, 260);
+  then(function () {
+    var i = q('input[data-act=search-cash]');
+    if (i) { i.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); i.focus(); }
+    document.body.classList.add('kbd');
+  }, 300);
+} else if (screen === 'kbd-cash-closed') {
+  then(function () { K.go('cash'); }, 260);
+  then(function () {
+    var i = q('input[data-act=search-cash]');
+    i.value = 'بيع';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    i.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    document.body.classList.add('kbd');
+  }, 300);
+  then(function () {
+    var i = q('input[data-act=search-cash]');
+    if (i) { i.blur(); }
+    document.body.classList.remove('kbd');
+  }, 300);
+} else if (screen === 'restore-confirm') {
+  then(function () {
+    K.N.snaps = function () { return JSON.stringify([{ n: 'hesabat-snap-20261212-201500.json', t: 0, z: 10 }]); };
+    K.N.readSnap = function () {
+      return JSON.stringify({ app: 'hesabat-personal', data: window.SEED });
+    };
+    K.go('settings');
+  }, 300);
+  then(function () { K.actions['restore-prev'](); }, 400);
+} else if (screen === 'restore-done') {
+  then(function () {
+    K.N.snaps = function () { return JSON.stringify([{ n: 'hesabat-snap-20261212-201500.json', t: 0, z: 10 }]); };
+    K.N.readSnap = function () {
+      var d = JSON.parse(JSON.stringify(window.SEED));
+      d.parties = d.parties.slice(0, 3);
+      d.entries = d.entries.slice(0, 4);
+      return JSON.stringify({ app: 'hesabat-personal', data: d });
+    };
+    K.N.restoreSnap = function () { return 'ok'; };
+    K.go('settings');
+  }, 300);
+  then(function () { K.actions['restore-prev'](); }, 300);
+  then(function () { click(q('[data-act=confirm-yes]')); }, 300);
+} else if (screen === 'kbd') {
+  then(function () {
+    var i = q('input[data-act=search]');
+    if (i) { i.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); i.focus(); }
+    document.body.classList.add('kbd');
+  }, 400);
+}
+
+window.addEventListener('load', function () {
+  var i = 0;
+  (function next() {
+    if (i >= chain.length) { return; }
+    var item = chain[i];
+    try { item[0](); } catch (e) { document.title = 'ERR ' + e.message; }
+    i++;
+    setTimeout(next, item[1]);
+  })();
+});
+</script>
+</body></html>

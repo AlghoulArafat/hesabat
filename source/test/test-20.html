@@ -1,0 +1,101 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'cash' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script><script src="../app/assets/local.js"></script>
+<script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 2.2: the divide key works on screen, division by zero says so, and the app credits its author */
+var log = [];
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function key(k) { return click(q('.pad [data-k="' + k + '"]')); }
+function keys(l) { l.forEach(function (k) { key(k); }); }
+function field() { return q('#f-amount') ? q('#f-amount').value : null; }
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    /* ---------- 1. the divide key itself ---------- */
+    K.go('cash');
+    click(qa('[data-act=open-cash-new]')[0]);
+    var divBtn = q('.pad [data-k="\u00F7"]');
+    ok('the pad has a divide key that carries ÷', !!divBtn && divBtn.textContent === '\u00F7');
+    key('ac');
+    keys(['1', '0', '\u00F7', '2']);
+    ok('pressing ÷ writes ÷ into the field (' + field() + ')', field() === '10\u00F72');
+    ok('the live result shows 5', (q('#pad-res').textContent || '').indexOf('5') >= 0);
+    key('=');
+    ok('10÷2 = 5 in the field', field() === '5');
+
+    /* ---------- 2. more divisions, and the rest of the pad ---------- */
+    key('ac'); keys(['1', '0', '0', '\u00F7', '4']); key('=');
+    ok('100÷4 = 25', field() === '25');
+    key('ac'); keys(['7', '\u00F7', '2']); key('=');
+    ok('7÷2 = 3.5', field() === '3.5');
+    key('ac'); keys(['9', '\u00F7', '3', '\u00D7', '2']); key('=');
+    ok('9÷3×2 = 6', field() === '6');
+    key('ac'); keys(['2', '+', '3', '\u00D7', '4']); key('=');
+    ok('2+3×4 = 14 (precedence still holds)', field() === '14');
+    key('ac'); keys(['2', '0', '0', '\u2212', '1', '0', '%']); key('=');
+    ok('200−10% = 180', field() === '180');
+    key('ac'); keys(['8', '\u00D7', '7']); key('=');
+    ok('8×7 = 56', field() === '56');
+
+    /* ---------- 3. division by zero is refused with a message ---------- */
+    key('ac'); keys(['1', '0', '\u00F7', '0']);
+    ok('the live line warns instead of showing a number',
+      (q('#pad-res').textContent || '').indexOf(K.t('divByZero')) >= 0);
+    key('=');
+    ok('= keeps the expression instead of writing Infinity/NaN', field() === '10\u00F70');
+    ok('a clear message appears', (q('#toast-root').textContent || '').indexOf(K.t('divByZero')) >= 0);
+    ok('K.calc refuses 10÷0', isNaN(K.calc('10\u00F70')));
+    ok('K.calc refuses 10/0 too', isNaN(K.calc('10/0')));
+    ok('a save with a broken expression cannot store NaN', K.amountOf('10\u00F70') === 0);
+    ok('a slash from a keyboard also divides', K.calc('10/2') === 5);
+
+    /* a real division can still be saved */
+    key('ac'); keys(['1', '0', '\u00F7', '4']); key('=');
+    var before = K.S.data.cash.length;
+    click(q('.sheetfoot button[type=submit]'));
+    var saved = K.S.data.cash[K.S.data.cash.length - 1];
+    ok('a divided amount saves as 2.5', K.S.data.cash.length === before + 1 && saved && Number(saved.amount) === 2.5);
+
+    /* ---------- 4. about: the developer is credited ---------- */
+    K.go('settings');
+    var txt = document.body.textContent;
+    ok('the about card names the developer in Arabic', txt.indexOf('عرفات الغول') >= 0);
+    ok('the about card says who developed it', txt.indexOf(K.t('developedBy')) >= 0);
+    ok('the about card shows the real version', txt.indexOf(K.APP.version) >= 0);
+    ok('the settings screen is the one showing it', !!q('#dev-name'));
+    ok('the developer name is rendered in its own row', q('#dev-name').textContent === 'عرفات الغول');
+    ok('the mobile number is on the card', (q('#dev-phone') || {}).textContent === '+201095979616');
+    ok('the number is LTR and isolated', q('#dev-phone').getAttribute('dir') === 'ltr' &&
+      q('#dev-phone').style.direction === 'ltr');
+    ok('the number dials when tapped', q('#dev-phone').getAttribute('data-act') === 'call' &&
+      q('#dev-phone').getAttribute('data-phone') === '+201095979616');
+    click(q('#dev-phone'));
+    ok('tapping it hands the number to the dialer', window.__DIAL === '+201095979616');
+    ok('the credit line carries the number', K.t('developedBy') === 'طُوّر بواسطة عرفات الغول' &&
+      document.body.textContent.indexOf('+201095979616') >= 0);
+
+    K.S.lang = 'en'; K.render();
+    ok('en: the developer is credited in English',
+      document.body.textContent.indexOf('Arafat Alghoul') >= 0 &&
+      document.body.textContent.indexOf('Developed by Arafat Alghoul') >= 0);
+    ok('en: the row still shows the name', q('#dev-name').textContent === 'Arafat Alghoul');
+    ok('en: the phone is on the card too', document.body.textContent.indexOf('+201095979616') >= 0);
+
+    var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+    document.body.appendChild(pre);
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message));
+    var pre2 = document.createElement('pre'); pre2.id = 'out'; pre2.textContent = log.join('\n');
+    document.body.appendChild(pre2);
+  }
+}, 250); });
+</script>
+</body></html>

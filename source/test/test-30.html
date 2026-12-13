@@ -1,0 +1,175 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script><script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script>
+<script src="../app/assets/local.js"></script><script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 2.11: the page behaves like a native screen.
+   No zoom, no double-tap zoom, no sideways panning: the layout fits the viewport and the
+   fixed bars stay put. Run it at 320x844 and at 844x477 - both have to pass. */
+var log = [];
+var S = window.K.S;
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function ta(el) { return el ? getComputedStyle(el).touchAction : 'no-element'; }
+function overX() { return document.documentElement.scrollWidth - window.innerWidth; }
+function widest() {
+  var w = 0, worst = '';
+  qa('body *').forEach(function (el) {
+    if (el.id === 'out') { return; }
+    var r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) { return; }
+    var edge = Math.max(r.right, -r.left);
+    if (edge > w) { w = edge; worst = (el.className || el.tagName) + ''; }
+  });
+  return { w: w, worst: worst.slice(0, 24) };
+}
+
+var DATA = {
+  v: 3, settings: { lang: 'ar', cur: 'EGP', store: 'متجري' },
+  parties: [
+    { id: 'c1', kind: 'customer', name: 'حساب رئيسي موجب', cur: 'EGP', created: '2026-12-01' },
+    { id: 'c2', kind: 'customer', name: 'حساب رئيسي سالب', cur: 'EGP', created: '2026-12-01' },
+    { id: 's1', kind: 'supplier', name: 'حساب فرعي موجب', cur: 'EGP', created: '2026-12-01' },
+    { id: 's2', kind: 'supplier', name: 'حساب فرعي سالب', cur: 'JOD', created: '2026-12-01' }
+  ],
+  entries: [
+    { id: 'e1', pid: 'c1', type: 'debt', amount: 1000, date: '2026-12-01', note: 'فاتورة بضاعة طويلة جدا لاختبار الالتفاف', ts: 1 },
+    { id: 'e2', pid: 'c2', type: 'payment', amount: 400, date: '2026-12-02', note: '', ts: 2 },
+    { id: 'e3', pid: 's1', type: 'debt', amount: 900, date: '2026-12-03', note: '', ts: 3 },
+    { id: 'e4', pid: 's2', type: 'payment', amount: 300, date: '2026-12-04', note: '', ts: 4 }
+  ],
+  cash: [{ id: 'k1', type: 'sale', amount: 500, date: '2026-12-05', cur: 'EGP', note: 'بيع', ts: 5 }],
+  closings: []
+};
+
+var steps = [];
+function step(fn) { steps.push(fn); }
+
+step(function () {
+  /* measure the resting geometry: the sheets animate in from 14px below */
+  var st = document.createElement('style');
+  st.textContent = '.sheet,.toast,.sheet-root{animation:none !important}';
+  document.head.appendChild(st);
+  S.data = K.normalize(DATA);
+  S.lang = 'ar'; S.view = 'debts'; S.tab = 'customer'; S.month = 'all'; S.ccy = 'EGP';
+  S.q = ''; S.select = false; S.picked = {}; S.locked = false; S.histDepth = 0;
+  K.render();
+  ok('#1 html cannot be zoomed by touch (' + ta(document.documentElement) + ')',
+    ta(document.documentElement) === 'manipulation');
+  ok('#2 body cannot be zoomed by touch (' + ta(document.body) + ')', ta(document.body) === 'manipulation');
+  ok('#3 the scroll container cannot be zoomed by touch (' + ta(q('.content')) + ')',
+    ta(q('.content')) === 'manipulation');
+  ok('#4 the body never scrolls sideways (' + getComputedStyle(document.body).overflowX + ')',
+    getComputedStyle(document.body).overflowX === 'hidden');
+  ok('#5 the page itself never scrolls sideways (' + getComputedStyle(document.documentElement).overflowX + ')',
+    getComputedStyle(document.documentElement).overflowX === 'hidden');
+  ok('#6 the text keeps its own size, no text zoom (' + getComputedStyle(document.body).fontSize + ')',
+    getComputedStyle(document.body).fontSize === '15px');
+  ok('#7 the visual viewport is at scale 1 (' + (window.visualViewport ? window.visualViewport.scale : 'n/a') + ')',
+    !window.visualViewport || window.visualViewport.scale === 1);
+  ok('#8 the home screen has no sideways overflow (' + overX() + ')', overX() <= 0);
+  var w1 = widest();
+  ok('#9 nothing on the home screen reaches past the edge (' + w1.w.toFixed(1) + ' of ' + window.innerWidth + ' ' + w1.worst + ')',
+    w1.w <= window.innerWidth + 1);
+  ok('#10 the app fills the height (' + q('#app').offsetHeight + ' of ' + window.innerHeight + ')',
+    q('#app').offsetHeight >= window.innerHeight - 2);
+  ok('#11 the bottom nav sits inside the screen (' + q('.nav').getBoundingClientRect().bottom.toFixed(1) + ' of ' + window.innerHeight + ')',
+    q('.nav').getBoundingClientRect().bottom <= window.innerHeight + 1);
+  ok('#12 the top bar starts at the top (' + q('.topbar').getBoundingClientRect().top.toFixed(1) + ')',
+    Math.abs(q('.topbar').getBoundingClientRect().top) <= 1);
+  window.scrollTo(0, 300);
+});
+
+step(function () {
+  ok('#13 the top bar stays pinned while the list scrolls (' + q('.topbar').getBoundingClientRect().top.toFixed(1) + ')',
+    Math.abs(q('.topbar').getBoundingClientRect().top) <= 1);
+  window.scrollTo(0, 0);
+});
+
+step(function () {
+  S.tab = 'supplier'; K.render();
+  ok('#14 the sub accounts tab fits too (' + overX() + ')', overX() <= 0);
+  S.tab = 'customer'; K.render();
+  K.go('party', { partyId: 's2' });
+});
+
+step(function () {
+  ok('#15 an account statement fits (' + overX() + ')', overX() <= 0);
+  var w2 = widest();
+  ok('#16 nothing on the statement reaches past the edge (' + w2.w.toFixed(1) + ' of ' + window.innerWidth + ' ' + w2.worst + ')',
+    w2.w <= window.innerWidth + 1);
+  K.go('cash');
+});
+
+step(function () {
+  ok('#17 the cash book fits (' + overX() + ')', overX() <= 0);
+  K.go('reports');
+});
+
+step(function () {
+  ok('#18 the reports fit (' + overX() + ')', overX() <= 0);
+  var w3 = widest();
+  ok('#19 nothing in the reports reaches past the edge (' + w3.w.toFixed(1) + ' of ' + window.innerWidth + ' ' + w3.worst + ')',
+    w3.w <= window.innerWidth + 1);
+  K.go('party', { partyId: 's1' });
+});
+
+step(function () {
+  click(q('.actionbar [data-act=open-entry-new][data-type=debt]'));
+});
+
+step(function () {
+  var sheet = q('.sheet');
+  var sr = sheet ? sheet.getBoundingClientRect() : null;
+  ok('#20 the entry sheet sits inside the screen (' + (sr ? sr.top.toFixed(0) + '..' + sr.bottom.toFixed(0) : 'none') + ' of ' + window.innerHeight + ')',
+    !!sr && sr.top >= -1 && sr.bottom <= window.innerHeight + 1);
+  var body = q('.sheet .formbody') || sheet;
+  ok('#21 the sheet scrolls by touch, not by zoom (' + ta(body) + ')', ta(body) === 'manipulation');
+  ok('#22 an open sheet does not widen the page (' + overX() + ')', overX() <= 0);
+  K.closeSheet();
+});
+
+step(function () {
+  K.go('debts');
+});
+
+step(function () {
+  click(q('.chipbtn[data-act=open-month]'));
+});
+
+step(function () {
+  var s = q('.sheet');
+  var mr = s ? s.getBoundingClientRect() : null;
+  ok('#23 the month sheet sits inside the screen (' + (mr ? mr.bottom.toFixed(0) : 'none') + ' of ' + window.innerHeight + ')',
+    !!mr && mr.bottom <= window.innerHeight + 1 && overX() <= 0);
+  K.closeSheet();
+});
+
+step(function () {
+  ok('#24 rendered at ' + window.innerWidth + 'x' + window.innerHeight + ' and nothing above needed a pan', true);
+});
+
+window.addEventListener('load', function () {
+  setTimeout(function () {
+    var i = 0;
+    (function next() {
+      if (i >= steps.length) {
+        var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+        document.body.appendChild(pre);
+        return;
+      }
+      try { steps[i](); } catch (err) {
+        log.push('FAIL threw at step ' + i + ': ' + (err && err.message));
+      }
+      i++;
+      setTimeout(next, 220);
+    })();
+  }, 300);
+});
+</script>
+</body></html>

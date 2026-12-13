@@ -1,0 +1,62 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script><script src="../app/assets/local.js"></script>
+<script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 2.6: the chosen logo is the app icon - every size the launcher and the
+   manifest ask for exists, at the right pixel size, and the version moved on. */
+var log = [];
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+var A = '../app/res/', W = '../web/icons/';
+
+function load(src, size, label) {
+  return new Promise(function (res) {
+    var i = new Image();
+    i.onload = function () {
+      ok(label + ' is ' + size + 'x' + size, i.naturalWidth === size && i.naturalHeight === size);
+      res();
+    };
+    i.onerror = function () { ok(label + ' loads (' + src + ')', false); res(); };
+    i.src = src;
+  });
+}
+
+window.addEventListener('load', function () { setTimeout(function () {
+  var jobs = [];
+  /* android: legacy launcher, round launcher, adaptive foreground - all five densities */
+  [['mdpi', 48, 108], ['hdpi', 72, 162], ['xhdpi', 96, 216], ['xxhdpi', 144, 324], ['xxxhdpi', 192, 432]]
+    .forEach(function (d) {
+      jobs.push(load(A + 'mipmap-' + d[0] + '/ic_launcher.png', d[1], 'launcher ' + d[0]));
+      jobs.push(load(A + 'mipmap-' + d[0] + '/ic_launcher_round.png', d[1], 'round ' + d[0]));
+      jobs.push(load(A + 'mipmap-' + d[0] + '/ic_launcher_foreground.png', d[2], 'adaptive foreground ' + d[0]));
+    });
+  /* web: manifest + apple touch + favicon */
+  jobs.push(load(W + 'icon-32.png', 32, 'favicon'));
+  jobs.push(load(W + 'icon-180.png', 180, 'apple-touch-icon'));
+  jobs.push(load(W + 'icon-192.png', 192, 'manifest 192'));
+  jobs.push(load(W + 'icon-512.png', 512, 'manifest 512'));
+  jobs.push(load(W + 'icon-maskable-512.png', 512, 'manifest maskable 512'));
+
+  Promise.all(jobs).then(function () {
+    try {
+      ok('the version is 2.18', K.APP.version === '2.18');
+      K.go('settings');
+      ok('the about card shows 2.18', q('#app').textContent.indexOf('2.18') >= 0);
+      ok('the name is still سجل الحسابات', q('#app').textContent.indexOf('سجل الحسابات') >= 0);
+      ok('the developer is still عرفات الغول', q('#app').textContent.indexOf('عرفات الغول') >= 0);
+      ok('the phone stays in the APK build', q('#app').textContent.indexOf('201095979616') >= 0);
+      ok('the dinar is still there', !!K.cur('JOD') && K.cur('JOD').dec === 3);
+    } catch (err) {
+      ok('threw: ' + (err && err.message), false);
+    }
+    var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+    document.body.appendChild(pre);
+  });
+}, 250); });
+</script>
+</body></html>

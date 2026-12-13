@@ -1,0 +1,90 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script><script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+var log = [];
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function setVal(id, v) { var e = document.getElementById(id); if (e) { e.value = v; } return !!e; }
+
+window.addEventListener('load', function () { setTimeout(function () {
+  /* 1. main screens: inline chips with balances, no dropdown chip */
+  var chips = qa('.ccy [data-act=set-ccy]');
+  ok('debts: inline currency chips', chips.length >= 2);
+  ok('debts: no currency dropdown chip', !q('[data-act=open-ccy]'));
+  ok('debts: chips show balances', chips.every(function (b) { return /\d/.test(b.textContent); }));
+  K.go('cash');
+  var chips2 = qa('.ccy [data-act=set-ccy]');
+  ok('cash: inline currency chips', chips2.length >= 2);
+  ok('cash: no currency dropdown chip', !q('[data-act=open-ccy]'));
+  ok('cash: chips show balances', chips2.every(function (b) { return /\d/.test(b.textContent); }));
+
+  /* 2. add-customer form: white dropdown, not a native select */
+  K.go('debts');
+  click(q('.fab'));
+  var form = q('.sheet form');
+  ok('party form opened', !!form);
+  ok('party form has no native select', !q('.sheet select#f-cur'));
+  ok('party form has the dropdown field', !!q('.sheet #f-cur-btn') && !!q('.sheet #f-cur-menu'));
+  ok('menu starts closed', q('#f-cur-menu').hidden === true);
+  click(q('#f-cur-btn'));
+  var items = qa('#f-cur-menu .dditem');
+  ok('menu opens with the currencies (' + items.length + ')', q('#f-cur-menu').hidden === false && items.length >= 2);
+  var bg = getComputedStyle(q('#f-cur-menu')).backgroundColor;
+  ok('menu is a white panel (' + bg + ')', bg === 'rgb(255, 255, 255)');
+  var usd = items.filter(function (b) { return b.getAttribute('data-v') === 'USD'; })[0];
+  click(usd);
+  ok('pick closes the menu', q('#f-cur-menu').hidden === true);
+  ok('pick sets the form value', q('#f-cur').value === 'USD');
+  ok('pick updates the button label', q('#f-cur-btn').textContent.indexOf('دولار') >= 0);
+  ok('pick moves the check mark', q('#f-cur-menu .dditem.on').getAttribute('data-v') === 'USD');
+  setVal('f-name', 'عميل بالدولار');
+  var before = K.S.data.parties.length;
+  click(q('.sheet form button[type=submit]'));
+  var np = K.S.data.parties[K.S.data.parties.length - 1];
+  ok('saved party keeps the picked currency', K.S.data.parties.length === before + 1 && np && np.cur === 'USD');
+
+  /* 3. cash form: same dropdown */
+  K.go('cash');
+  click(qa('[data-act=open-cash-new]')[0]);
+  ok('cash form has the dropdown field', !!q('.sheet #f-cur-btn') && !q('.sheet select#f-cur'));
+  click(q('#f-cur-btn'));
+  var ils = qa('#f-cur-menu .dditem').filter(function (b) { return b.getAttribute('data-v') === 'ILS'; })[0];
+  click(ils);
+  ok('cash pick sets ILS', q('#f-cur').value === 'ILS');
+  setVal('f-amount', '77'); setVal('f-date', K.today());
+  var n0 = K.S.data.cash.length;
+  click(q('.sheet form button[type=submit]'));
+  var nc = K.S.data.cash[K.S.data.cash.length - 1];
+  ok('saved cash entry keeps the picked currency', K.S.data.cash.length === n0 + 1 && nc && nc.cur === 'ILS' && Number(nc.amount) === 77);
+
+  /* 4. edit an existing EGP entry: field shows its currency, change it */
+  K.S.ccy = 'EGP'; K.render();
+  var first = qa('#cash-body .op')[0];
+  click(first);
+  ok('edit form opened from the entry', !!q('.sheet form'));
+  ok('edit form shows the entry currency on the button', q('#f-cur-btn').textContent.indexOf('ج.م') >= 0);
+  click(q('#f-cur-btn'));
+  click(qa('#f-cur-menu .dditem').filter(function (b) { return b.getAttribute('data-v') === 'USD'; })[0]);
+  ok('edit pick sets USD', q('#f-cur').value === 'USD');
+  var id = q('.sheet form').getAttribute('data-id');
+  click(q('.sheet form button[type=submit]'));
+  ok('edited entry saved with USD', K.cashItem(id) && K.cashItem(id).cur === 'USD');
+
+  /* 5. both languages keep the field working */
+  K.S.lang = 'en'; K.render(); K.go('cash');
+  click(qa('[data-act=open-cash-new]')[0]);
+  ok('en: dropdown still present', !!q('#f-cur-btn') && !q('.sheet select#f-cur'));
+  click(q('#f-cur-btn'));
+  ok('en: menu opens', q('#f-cur-menu').hidden === false && qa('#f-cur-menu .dditem').length >= 2);
+
+  var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+  document.body.appendChild(pre);
+}, 200); });
+</script>
+</body></html>

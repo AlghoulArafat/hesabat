@@ -1,0 +1,207 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script>
+<script src="../app/assets/local.js"></script>
+<script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 2.10: one colour rule for money direction — what grows the balance (net أخذت) is green,
+   what shrinks it (net أعطيت) is red, and a balance carries the colour of the direction it
+   nets to, on the suppliers side too. The customer side must render exactly as it did in
+   2.9: positive = green, negative = red, and the totals strip keeps its fixed green/red. */
+var log = [];
+var S = window.K.S;
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function cls(el) { return el ? el.className : '(none)'; }
+function boxesOf(spec) {
+  var out = [];
+  (spec.blocks || []).forEach(function (b) { if (b.type === 'boxes') { out = out.concat(b.items); } });
+  return out;
+}
+function boxBy(spec, word) {
+  return boxesOf(spec).filter(function (b) { return b.label.indexOf(word) >= 0; })[0];
+}
+
+/* two currencies so a kind can net negative and positive at the same time */
+var DATA = {
+  v: 3, settings: { lang: 'ar', cur: 'EGP', store: 'متجري' },
+  parties: [
+    { id: 'cA', kind: 'customer', name: 'عميل دائن', cur: 'EGP', created: '2026-12-01' },
+    { id: 'cB', kind: 'customer', name: 'عميل مدين', cur: 'USD', created: '2026-12-01' },
+    { id: 'cC', kind: 'customer', name: 'عميل مسدد', cur: 'EGP', created: '2026-12-01' },
+    { id: 'sA', kind: 'supplier', name: 'محفظة فودافون', cur: 'EGP', created: '2026-12-01' },
+    { id: 'sB', kind: 'supplier', name: 'مورد دفع زيادة', cur: 'USD', created: '2026-12-01' }
+  ],
+  entries: [
+    /* customer +700 EGP, customer -300 USD, customer 0 */
+    { id: 'x1', pid: 'cA', type: 'debt', amount: 1000, date: '2026-12-01', note: 'فاتورة', ts: 1 },
+    { id: 'x2', pid: 'cA', type: 'payment', amount: 300, date: '2026-12-02', note: 'دفعة', ts: 2 },
+    { id: 'x3', pid: 'cB', type: 'debt', amount: 200, date: '2026-12-01', note: 'فاتورة', ts: 3 },
+    { id: 'x4', pid: 'cB', type: 'payment', amount: 500, date: '2026-12-02', note: 'دفعة زيادة', ts: 4 },
+    { id: 'x5', pid: 'cC', type: 'debt', amount: 400, date: '2026-12-01', note: '', ts: 5 },
+    { id: 'x6', pid: 'cC', type: 'payment', amount: 400, date: '2026-12-02', note: '', ts: 6 },
+    /* his case: a supplier with one أخذت of 10,000 and nothing paid */
+    { id: 'y1', pid: 'sA', type: 'debt', amount: 10000, date: '2026-12-03', note: 'شحن رصيد', ts: 7 },
+    /* a supplier I paid more than I took */
+    { id: 'y2', pid: 'sB', type: 'debt', amount: 500, date: '2026-12-03', note: '', ts: 8 },
+    { id: 'y3', pid: 'sB', type: 'payment', amount: 900, date: '2026-12-04', note: '', ts: 9 }
+  ],
+  cash: [
+    { id: 'k1', type: 'sale', amount: 400, date: '2026-12-05', cur: 'EGP', note: 'بيع', ts: 10 },
+    { id: 'k2', type: 'expense', amount: 150, date: '2026-12-06', cur: 'EGP', note: 'كهرباء', ts: 11 }
+  ],
+  closings: []
+};
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    S.data = K.normalize(DATA);
+    S.lang = 'ar'; S.view = 'debts'; S.tab = 'customer'; S.month = 'all'; S.ccy = 'EGP';
+    S.q = ''; S.select = false; S.picked = {}; S.locked = false; S.histDepth = 0;
+    K.render();
+
+    /* ================= 1. the supplier side: the reported case ================= */
+    ok('#1 the rule helper reads the direction (' + K.balCls(10) + '/' + K.balCls(-10) + '/' + K.balCls(0) + ')',
+      K.balCls(10) === 'green' && K.balCls(-10) === 'red' && K.balCls(0) === 'muted');
+    K.go('party', { partyId: 'sA' });
+    var big = q('.balance-card .big');
+    ok('#1 a supplier I owe 10,000 reads green, not red (' + cls(big) + ')', big && big.classList.contains('green'));
+    /* 2.12: the header is the balance and the amount only, with no direction word */
+    ok('#1 the number is untouched and the label is الرصيد alone (' + (big ? big.textContent : '') + ')',
+      big && big.textContent === K.money(10000, 'EGP') &&
+      q('.balance-card .lbl').textContent === K.t('balance'));
+    var opAmt = q('#app .op .val .a');
+    ok('#1 its أخذت row is green', opAmt && opAmt.classList.contains('green') &&
+      q('#app .op').textContent.indexOf(K.t('took')) >= 0);
+    ok('#1 and the row still says أخذت with the same amount',
+      q('#app .op .val .a').textContent === K.money(10000, 'EGP'));
+
+    /* ================= 2. a supplier I overpaid ================= */
+    K.go('party', { partyId: 'sB' });
+    var big2 = q('.balance-card .big');
+    ok('#2 a supplier balance that nets to أعطيت reads red (' + cls(big2) + ')', big2 && big2.classList.contains('red'));
+    ok('#2 its label carries no direction word (' + q('.balance-card .lbl').textContent + ')',
+      q('.balance-card .lbl').textContent === K.t('balance'));
+    var ops = qa('#app .op');
+    var gaveRow = ops.filter(function (o) { return o.textContent.indexOf(K.t('gave')) >= 0; })[0];
+    var tookRow = ops.filter(function (o) { return o.textContent.indexOf(K.t('took')) >= 0; })[0];
+    ok('#2 the أعطيت row is red', !!gaveRow && gaveRow.querySelector('.a').classList.contains('red'));
+    ok('#2 the أخذت row is green', !!tookRow && tookRow.querySelector('.a').classList.contains('green'));
+
+    /* ================= 3. the suppliers list and its totals ================= */
+    S.tab = 'supplier'; S.view = 'debts'; S.ccy = 'EGP'; K.render();
+    var rowA = qa('#list-body .row').filter(function (r) { return r.textContent.indexOf('محفظة فودافون') >= 0; })[0];
+    ok('#3 the supplier row amount is green (' + (rowA ? rowA.querySelector('.amt').className : '') + ')',
+      !!rowA && rowA.querySelector('.amt').classList.contains('green'));
+    var amts = qa('.totals .tot .amt');
+    ok('#3 the suppliers strip: وارد (came in) is green',
+      amts[0] && amts[0].classList.contains('green'));
+    ok('#3 and صادر on that strip is red',
+      amts[1] && amts[1].classList.contains('red'));
+    S.ccy = 'USD'; K.render();
+    var rowB = qa('#list-body .row').filter(function (r) { return r.textContent.indexOf('مورد دفع زيادة') >= 0; })[0];
+    ok('#3 a supplier who nets to أعطيت reads red in the list',
+      !!rowB && rowB.querySelector('.amt').classList.contains('red'));
+    var amts2 = qa('.totals .tot .amt');
+    ok('#3 the USD strip: وارد is green', amts2[0] && amts2[0].classList.contains('green'));
+    ok('#3 and صادر on that strip is red', amts2[1] && amts2[1].classList.contains('red'));
+
+    /* ================= 4. the customer side is exactly as it was in 2.9 ======== */
+    S.tab = 'customer'; S.ccy = 'EGP'; K.render();
+    var custAmts = qa('.totals .tot .amt');
+    ok('#4 customers strip keeps its fixed green/red (zero included)',
+      custAmts[0].classList.contains('green') && custAmts[1].classList.contains('red'));
+    var cRow = qa('#list-body .row').filter(function (r) { return r.textContent.indexOf('عميل دائن') >= 0; })[0];
+    ok('#4 a customer who owes me is green', !!cRow && cRow.querySelector('.amt').classList.contains('green'));
+    var zRow = qa('#list-body .row').filter(function (r) { return r.textContent.indexOf('عميل مسدد') >= 0; })[0];
+    ok('#4 a settled customer is muted', !!zRow && zRow.querySelector('.amt').classList.contains('muted'));
+    S.ccy = 'USD'; K.render();
+    var bRow = qa('#list-body .row').filter(function (r) { return r.textContent.indexOf('عميل مدين') >= 0; })[0];
+    ok('#4 a customer I owe is red', !!bRow && bRow.querySelector('.amt').classList.contains('red'));
+    S.ccy = 'EGP';
+    K.go('party', { partyId: 'cA' });
+    ok('#4 the customer card is green with الرصيد alone', q('.balance-card .big').classList.contains('green') &&
+      q('.balance-card .lbl').textContent === K.t('balance'));
+    var cOps = qa('#app .op');
+    ok('#4 the customer أخذت row is green and the أعطيت row is red',
+      cOps.filter(function (o) { return o.textContent.indexOf(K.t('took')) >= 0; })[0].querySelector('.a').classList.contains('green') &&
+      cOps.filter(function (o) { return o.textContent.indexOf(K.t('gave')) >= 0; })[0].querySelector('.a').classList.contains('red'));
+    K.go('party', { partyId: 'cB' });
+    ok('#4 a customer I owe is red on the card', q('.balance-card .big').classList.contains('red'));
+    K.go('party', { partyId: 'cC' });
+    ok('#4 a settled customer card is muted and says مسدد',
+      q('.balance-card .big').classList.contains('muted') &&
+      q('.balance-card .state').textContent.indexOf(K.t('settled')) >= 0);
+
+    /* ================= 5. the statement / balances report (the PDF) ============ */
+    var st = K.specStatement('sA');
+    var balBox = boxBy(st, K.t('balance'));
+    ok('#5 the supplier statement balance box is green', !!balBox && balBox.color === 'green');
+    ok('#5 and it still labels وارد with 10,000',
+      !!balBox && balBox.label.indexOf(K.t('mine')) >= 0 && balBox.value === K.num(10000, 'EGP'));
+    var tookBox = boxBy(st, K.t('took'));
+    var gaveBox = boxBy(st, K.t('gave'));
+    ok('#5 took green / gave red in the statement boxes',
+      !!tookBox && tookBox.color === 'green' && !!gaveBox && gaveBox.color === 'red');
+    var stB = K.specStatement('sB');
+    var balBoxB = boxBy(stB, K.t('balance'));
+    ok('#5 a supplier who nets to أعطيت is red in the statement', !!balBoxB && balBoxB.color === 'red');
+    var stC = K.specStatement('cB');
+    ok('#5 the customer statement balance box is still red for a negative balance',
+      boxBy(stC, K.t('balance')).color === 'red');
+    ok('#5 and still green for a positive customer balance',
+      boxBy(K.specStatement('cA'), K.t('balance')).color === 'green');
+    /* the rendered PDF html carries the same colours */
+    var html = K.specHtml(K.specStatement('sA'));
+    ok('#5 the PDF html paints that box green (#2e9e4f)', html.indexOf('#2e9e4f') >= 0);
+    var htmlB = K.specHtml(K.specStatement('sB'));
+    ok('#5 and the overpaid supplier box red (#e5484d)', htmlB.indexOf('#e5484d') >= 0);
+
+    /* 2.12: the balances report lists each account on its own row with its type, and no
+       total adds the accounts of a currency together any more */
+    var bs = K.specBalances();
+    var bRows = [];
+    bs.blocks.forEach(function (b) {
+      if (b.type === 'table') { b.rows.forEach(function (r) { if (r.length === 6) { bRows.push(r); } }); }
+    });
+    ok('#5 the balances report names the account type on every row (' + bRows.length + ' rows)',
+      bRows.length > 0 && bRows.every(function (r) {
+        return r[2] === K.t('mainAccount') || r[2] === K.t('subAccount');
+      }));
+    ok('#5 no currency total merges the accounts any more',
+      bs.blocks.filter(function (b) {
+        return b.type === 'boxes' && b.items.some(function (i) {
+          return String(i.label).indexOf(K.t('totals')) === 0;
+        });
+      }).length === 0);
+
+    /* ================= 6. the cash book and the entry screen ================== */
+    K.go('cash');
+    var cashAmts = qa('.totals .tot .amt');
+    ok('#6 cash: income green, expense red',
+      cashAmts[0].classList.contains('green') && cashAmts[1].classList.contains('red'));
+    K.go('party', { partyId: 'sA' });
+    K.go('entry', { partyId: 'sA', entryId: 'y1' });
+    ok('#6 the entry screen paints أخذت green', q('.balance-card .big').classList.contains('green'));
+    ok('#6 its running-balance line stays a plain caption, as in 2.9',
+      q('.balance-card .lbl + .lbl, .balance-card .lbl') !== null &&
+      (function () {
+        var lines = qa('.balance-card .lbl');
+        var balLine = lines.filter(function (l) { return l.textContent.indexOf(K.t('balance')) >= 0; })[0];
+        return !!balLine && !balLine.querySelector('span.green') && !balLine.querySelector('span.red');
+      })());
+    K.go('entry', { partyId: 'cB', entryId: 'x4' });
+    ok('#6 a customer أعطيت entry screen paints red', q('.balance-card .big').classList.contains('red'));
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message) + ' @ ' + (err && err.stack ? String(err.stack).split('\n')[1] : ''));
+  }
+  var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+  document.body.appendChild(pre);
+}, 300); });
+</script>
+</body></html>

@@ -1,0 +1,154 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="../app/assets/xlsx.js"></script><script src="../web/native-web.js"></script>
+<script src="../app/assets/core.js"></script>
+<script src="../app/assets/views.js"></script><script src="../app/assets/actions.js"></script>
+<script src="../app/assets/reports.js"></script>
+<script>
+/* 2.14: the browser build keeps the same dated snapshots as the APK.
+   This page loads the real web adapter (web/native-web.js), not the Android mock. */
+var log = [];
+var S = window.K.S;
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function toast() { var t = document.getElementById('toast-root'); return t ? t.textContent : ''; }
+function clearToast() { var t = document.getElementById('toast-root'); if (t) { t.innerHTML = ''; } }
+
+function data(n, tag) {
+  var d = { v: 3, settings: { lang: 'ar', cur: 'EGP', store: 'متجري' }, parties: [], entries: [], cash: [], closings: [] };
+  for (var i = 1; i <= n; i++) {
+    d.parties.push({ id: 'p' + i, kind: i % 2 ? 'customer' : 'supplier', name: 'حساب ' + tag + ' ' + i, cur: 'EGP', created: '2026-12-0' + (i % 9 + 1) });
+    d.entries.push({ id: 'e' + i, pid: 'p' + i, type: 'debt', amount: 100 * i, date: '2026-12-0' + (i % 9 + 1), note: '', ts: i });
+  }
+  return d;
+}
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    ok('#0 the web adapter is the one under test', !!window.Native && window.Native.isWeb === true);
+    ok('#0 it now carries the snapshot surface',
+      typeof window.Native.snaps === 'function' &&
+      typeof window.Native.readSnap === 'function' &&
+      typeof window.Native.restoreSnap === 'function');
+
+    /* the stamps are second-resolution: move the clock so each save is its own snapshot */
+    var RealDate = window.Date, offset = 0;
+    function FakeDate(a) { return a === undefined ? new RealDate(RealDate.now() + offset) : new RealDate(a); }
+    FakeDate.now = function () { return RealDate.now() + offset; };
+    FakeDate.prototype = RealDate.prototype;
+    window.Date = FakeDate;
+    function tick() { offset += 1000; }
+
+    localStorage.clear();
+    function snapList() {
+      return JSON.parse(window.Native.snaps()).filter(function (x) { return x.n.indexOf('hesabat-snap-') === 0; });
+    }
+    function parties(text) { return JSON.parse(text).parties.length; }
+
+    tick();
+    window.Native.saveData(JSON.stringify(data(2, 'أ')));
+    var afterA = snapList().length;
+    tick();
+    window.Native.saveData(JSON.stringify(data(3, 'ب')));
+    var one = snapList();
+    ok('#1 a save keeps the state before it as a dated snapshot (' + afterA + ' -> ' + one.length + ')',
+      one.length === afterA + 1 && /^hesabat-snap-\d{8}-\d{6}\.json$/.test(one[0].n));
+    ok('#1 and that snapshot is the previous state', parties(window.Native.readSnap(one[0].n)) === 2);
+
+    /* the same payload twice must not make a second copy */
+    tick();
+    window.Native.saveData(JSON.stringify(data(3, 'ب')));
+    var same = snapList().length;
+    tick();
+    window.Native.saveData(JSON.stringify(data(3, 'ب')));
+    ok('#1 saving the same state twice does not double the snapshot (' + same + ' -> ' + snapList().length + ')',
+      snapList().length === same);
+
+    /* twelve distinct saves: the newest ten survive */
+    for (var i = 4; i <= 15; i++) { tick(); window.Native.saveData(JSON.stringify(data(i, 'ج' + i))); }
+    var list = snapList();
+    ok('#2 it keeps at most 10 dated snapshots (' + list.length + ')', list.length === 10);
+    ok('#2 and drops the oldest, keeping the newest first (' + parties(window.Native.readSnap(list[0].n)) + ')',
+      parties(window.Native.readSnap(list[0].n)) === 14);
+    var pvEntry = JSON.parse(window.Native.snaps()).filter(function (s) { return s.n === 'hesabat-data.prev.json'; })[0];
+    ok('#2 the previous file is still there too', !!pvEntry);
+    ok('#2 and it carries its own write time, so it can be dated (' + (pvEntry ? pvEntry.t : 'none') + ')',
+      !!pvEntry && Number(pvEntry.t) > 0);
+
+    /* restore one of them, the way the app does it */
+    var before = window.Native.loadData();
+    var res = window.Native.restoreSnap(list[0].n);
+    ok('#3 restoring a snapshot reports ok (' + res + ')', res === 'ok');
+    ok('#3 and the stored data is now that snapshot (' + parties(window.Native.loadData()) + ')',
+      parties(window.Native.loadData()) === 14);
+    ok('#3 the state it replaced went into the previous file',
+      window.Native.readSnap('hesabat-data.prev.json') === before);
+    ok('#3 a name that is not a snapshot is refused', window.Native.restoreSnap('../../etc/passwd') === 'err:not found');
+
+    /* the UI: settings shows the row, and it opens the sheet with the date and counts */
+    tick();
+    window.Native.saveData(JSON.stringify(data(5, 'د')));
+    S.data = K.load();
+    S.lang = 'ar'; S.view = 'settings'; S.q = ''; S.select = false; S.picked = {}; S.locked = false;
+    K.render();
+    ok('#4 the settings row is there on the web', !!q('[data-act=restore-prev]'));
+    clearToast();
+    click(q('[data-act=restore-prev]'));
+    var pickRow = q('[data-act=pick-snap]');
+    ok('#4 it lists the snapshots on the web too', !!pickRow);
+    var listBody = q('.sheet') ? q('.sheet').textContent : '';
+    ok('#4 the list names the snapshot date and what it holds',
+      listBody.indexOf(K.t('snapPickTitle')) >= 0 && /\d{2}\/\d{2}\/\d{4}/.test(listBody) &&
+      listBody.indexOf(K.t('accountsN')) >= 0);
+    click(pickRow);
+    ok('#4 picking one asks to confirm', !!q('[data-act=confirm-yes]'));
+    clearToast();
+    click(q('[data-act=confirm-yes]'));
+    ok('#4 confirming restores and reports the counts (' + toast() + ')',
+      toast().indexOf('حسابات') >= 0 && /\d/.test(toast()));
+    clearToast();
+    click(q('[data-act=restore-prev]'));
+    click(q('[data-act=pick-snap]'));
+    click(q('[data-act=confirm-yes]'));
+    ok('#4 the identical case says so (' + toast() + ')', toast().indexOf(K.t('restoreSame')) >= 0);
+
+    /* only the legacy previous file left: the sheet must still show a real date */
+    var keepPrev = window.Native.readSnap('hesabat-data.prev.json');
+    var idx = JSON.parse(localStorage.getItem('hesabat.snaps') || '[]');
+    idx.forEach(function (st) { localStorage.removeItem('hesabat.snap.' + st); });
+    localStorage.removeItem('hesabat.snaps');
+    localStorage.setItem('hesabat.data.prev', keepPrev);
+    S.data = K.load(); K.render();
+    click(q('[data-act=restore-prev]'));
+    var onlyPrev = q('.sheet') ? q('.sheet').textContent : '';
+    ok('#5 with only the previous file the list still shows a date (' + onlyPrev.slice(0, 46) + ')',
+      /\d{2}\/\d{2}\/\d{4}/.test(onlyPrev) && onlyPrev.indexOf('\u0622\u062e\u0631 \u062d\u0641\u0638') < 0);
+    K.closeSheet();
+
+    /* no snapshots at all: it must say so, not do nothing */
+    localStorage.clear();
+    S.data = K.load(); K.render();
+    clearToast();
+    click(q('[data-act=restore-prev]'));
+    ok('#5 with no snapshot it says so (' + toast() + ')', toast().indexOf(K.t('noPrev')) >= 0);
+
+    /* a platform without the surface must not show the row at all */
+    var realSnaps = window.Native.snaps;
+    delete window.Native.snaps;
+    K.N = window.Native;
+    K.render();
+    ok('#6 the row is hidden where the platform cannot do it', !q('[data-act=restore-prev]'));
+    window.Native.snaps = realSnaps;
+    K.N = window.Native;
+    K.render();
+    ok('#6 and it comes back when the platform can', !!q('[data-act=restore-prev]'));
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message) + ' @ ' + (err && err.stack ? String(err.stack).split('\n')[1] : ''));
+  }
+  var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+  document.body.appendChild(pre);
+}, 300); });
+</script>
+</body></html>

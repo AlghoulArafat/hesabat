@@ -1,0 +1,19 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>
+<div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST={view:'debts'};</script>
+<script src="../../xlsx.js"></script><script src="../../core.js"></script><script src="../../views.js"></script>
+<script src="../../actions.js"></script><script src="../../reports.js"></script>
+<script src="keys.js"></script>
+<script>
+window.addEventListener('load', function(){ setTimeout(function(){
+  var miss = [];
+  KEYS.forEach(function(k){
+    if (K.t(k) === k) { miss.push(k); }
+    var en = K.T.en[k];
+    if (en == null) { miss.push('EN:' + k); }
+  });
+  var pre = document.createElement('pre'); pre.id='audit'; pre.textContent = miss.join('\n') || 'ALL_OK';
+  document.body.appendChild(pre);
+}, 200); });
+</script></body></html>

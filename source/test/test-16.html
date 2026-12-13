@@ -1,0 +1,166 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script><script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+var log = [];
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function note(n) { log.push('NOTE ' + n); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function setVal(id, v) { var e = document.getElementById(id); if (e) { e.value = v; } return !!e; }
+function key(k) { return click(q('.pad [data-k="' + k + '"]')); }
+function keys(list) { list.forEach(function (k) { key(k); }); }
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    /* ---------- 1. calculator ---------- */
+    ok('add: 12+3 = 15', K.calc('12+3') === 15);
+    ok('subtract: 9−4 = 5', K.calc('9−4') === 5);
+    ok('multiply: 6×7 = 42', K.calc('6×7') === 42);
+    ok('divide: 84÷2 = 42', K.calc('84÷2') === 42);
+    ok('add percent: 200+10% = 220', K.calc('200+10%') === 220);
+    ok('subtract percent: 200−10% = 180', K.calc('200−10%') === 180);
+    ok('multiply percent: 200×10% = 20', K.calc('200×10%') === 20);
+    ok('bare percent: 50% = 0.5', K.calc('50%') === 0.5);
+    ok('thousands separators ignored: 1,234.50+0.5 = 1235', K.calc('1,234.50+0.5') === 1235);
+    ok('decimals: 12.5×2 = 25', K.calc('12.5×2') === 25);
+    ok('divide by zero is refused', isNaN(K.calc('100÷0')));
+    ok('arabic digits: ١٢+٣ = 15', K.calc('١٢+٣') === 15);
+    ok('precedence: 2+3×4 = 14', K.calc('2+3×4') === 14);
+    ok('amountOf plain: 1,234.50', K.amountOf('1,234.50') === 1234.5);
+    ok('amountOf arabic: ١٢٣٫٥', K.amountOf('١٢٣٫٥') === 123.5);
+    ok('amountOf expression: 12+3', K.amountOf('12+3') === 15);
+    ok('amountOf empty is 0', K.amountOf('') === 0);
+
+    /* ---------- 2. cash expense form: pad + focus ---------- */
+    K.go('cash');
+    click(qa('[data-act=open-cash-new]')[1]);            /* مصروف */
+    var amt = q('#f-amount');
+    ok('expense form opens with the keypad', !!q('.pad'));
+    ok('keypad has 21 keys', qa('.pad button').length === 21);
+    ok('amount field is read only (no system keyboard)', !!amt && amt.readOnly === true);
+    ok('amount field is focused on open', document.activeElement === amt);
+    ok('amount field text is selected', amt.selectionStart === 0 && amt.selectionEnd === String(amt.value || '').length);
+    var w7 = q('.pad [data-k="7"]').getBoundingClientRect().width;
+    var wDiv = q('.pad [data-k="÷"]').getBoundingClientRect().width;
+    var wPct = q('.pad [data-k="%"]').getBoundingClientRect().width;
+    ok('divide and percent keys are narrower (' + Math.round(wDiv) + '/' + Math.round(wPct) + ' vs ' + Math.round(w7) + ')',
+      wDiv < w7 * 0.75 && wPct < w7 * 0.75);
+    ok('row 1 is AC M+ M- backspace', qa('.pad button').slice(0, 4).map(function (b) { return b.getAttribute('data-k'); }).join(',') === 'ac,m+,m-,bs');
+
+    /* ---------- 3. typing an expression ---------- */
+    keys(['1', '2', '+', '3']);
+    ok('field shows the expression 12+3', q('#f-amount').value === '12+3');
+    ok('live result is shown', q('#pad-res').textContent.indexOf('15') >= 0);
+    key('=');
+    ok('equals puts the result in the field', q('#f-amount').value === '15');
+    var before = K.S.data.cash.length;
+    click(q('.sheet form button[type=submit]'));
+    var added = K.S.data.cash[K.S.data.cash.length - 1];
+    ok('save takes the computed amount (15)', K.S.data.cash.length === before + 1 && added && Number(added.amount) === 15);
+
+    /* ---------- 4. clear + backspace ---------- */
+    click(qa('[data-act=open-cash-new]')[0]);
+    keys(['1', '2', '3']);
+    key('bs');
+    ok('backspace removes one digit (12)', q('#f-amount').value === '12');
+    key('bs'); key('bs');
+    ok('backspace to nothing shows 0', q('#f-amount').value === '0');
+    keys(['9', '8', '7']);
+    key('ac');
+    ok('AC clears to 0', q('#f-amount').value === '0');
+    keys(['5', '.', '5']);
+    ok('decimal point works (5.5)', q('#f-amount').value === '5.5');
+    keys(['+']);
+    key('.');
+    ok('a second decimal point is refused', q('#f-amount').value === '5.5+0.');
+
+    /* ---------- 5. memory ---------- */
+    key('ac'); keys(['1', '0', '0']);
+    key('m+');
+    ok('M+ stores the current value', K.S.padMem === 100);
+    ok('the M badge appears', q('#pad-mem').classList.contains('on'));
+    key('ac'); keys(['3', '0']);
+    key('m-');
+    ok('M- subtracts from the memory (70)', K.S.padMem === 70);
+    key('ac');
+    click(q('#pad-mem'));
+    ok('tapping M recalls the memory', q('#f-amount').value === '70');
+    ok('the badge stays while memory has a value', q('#pad-mem').classList.contains('on'));
+
+    /* ---------- 6. the save bar is pinned and never covers a key ---------- */
+    var sheetEl = q('.sheet');
+    var bodyEl = q('.formbody');
+    var shRect = sheetEl.getBoundingClientRect();
+    var footRect = q('.sheetfoot').getBoundingClientRect();
+    var saveRect = q('.sheetfoot button[type=submit]').getBoundingClientRect();
+    ok('save bar is pinned to the bottom of the sheet', Math.abs(footRect.bottom - shRect.bottom) <= 12);
+    ok('cancel sits beside save in the bar (' + Math.round(saveRect.width) + 'px)', !!q('.sheetfoot [data-act=sheet-bg]') && saveRect.width >= footRect.width * 0.6);
+    bodyEl.scrollTop = 99999;
+    var footNow = q('.sheetfoot').getBoundingClientRect();
+    var covered = qa('.pad button').filter(function (b) {
+      var r = b.getBoundingClientRect();
+      return r.bottom > footNow.top + 1 && r.top < footNow.bottom;
+    });
+    ok('scrolled to the end, the bar covers no keypad key', covered.length === 0);
+    ok('the whole keypad sits above the bar', q('.pad').getBoundingClientRect().bottom <= footNow.top + 1);
+    note('viewport ' + window.innerWidth + 'x' + window.innerHeight + ', sheet bottom ' + Math.round(shRect.bottom) + ', bar ' + Math.round(footNow.top) + '-' + Math.round(footNow.bottom));
+    K.closeSheet();
+
+    /* ---------- 7. the same pad on a debt entry (أخذت / أعطيت) ---------- */
+    K.go('debts');
+    click(qa('#list-body .row')[0]);
+    var tookBtn = q('.actionbar [data-act=open-entry-new][data-type=debt]');
+    click(tookBtn);
+    ok('took form opens with the keypad', !!q('.pad') && !!q('#f-amount').readOnly);
+    ok('took form focuses the amount', document.activeElement === q('#f-amount'));
+    keys(['2', '5', '×', '4']);
+    key('=');
+    ok('took form computes 25×4 = 100', q('#f-amount').value === '100');
+    var pid = K.S.partyId;
+    var bal0 = K.partyBalance(K.party(pid));
+    click(q('.sheet form button[type=submit]'));
+    ok('took saved 100 and raised the balance', Math.abs(K.partyBalance(K.party(pid)) - (bal0 + 100)) < 0.01);
+    var gaveBtn = q('.actionbar [data-act=open-entry-new][data-type=payment]');
+    click(gaveBtn);
+    ok('gave form opens with the keypad', !!q('.pad'));
+    K.closeSheet();
+
+    /* ---------- 8. account form opening balance ---------- */
+    K.go('debts');
+    click(q('.fab'));
+    ok('new account form has the keypad', !!q('.pad'));
+    ok('new account form focuses the opening amount', document.activeElement === q('#f-amount'));
+    keys(['1', '0', '0', '0']);
+    click(q('.sheet form button[type=submit]'));   /* needs a name */
+    setVal('f-name', 'حساب بلوحة');
+    click(q('.fab'));
+    keys(['1', '5', '0']);
+    setVal('f-name', 'حساب بلوحة');
+    click(q('.sheet form button[type=submit]'));
+    var np = K.S.data.parties[K.S.data.parties.length - 1];
+    ok('opening balance saved from the keypad (150)', np && np.name === 'حساب بلوحة' && Math.abs(K.partyBalance(np) - 150) < 0.01);
+
+    /* ---------- 9. english ---------- */
+    K.S.lang = 'en'; K.render(); K.go('cash');
+    click(qa('[data-act=open-cash-new]')[0]);
+    ok('en: keypad still renders 21 keys', qa('.pad button').length === 21);
+    keys(['7', '×', '7']); key('=');
+    ok('en: 7×7 = 49', q('#f-amount').value === '49');
+    K.closeSheet();
+
+    var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+    document.body.appendChild(pre);
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message));
+    var pre2 = document.createElement('pre'); pre2.id = 'out'; pre2.textContent = log.join('\n');
+    document.body.appendChild(pre2);
+  }
+}, 250); });
+</script>
+</body></html>

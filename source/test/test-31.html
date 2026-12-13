@@ -1,0 +1,215 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script><script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script>
+<script src="../app/assets/local.js"></script><script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 2.12: the nine items he listed.
+   1 reports list every account on its own with its type, no merging by currency
+   2 the account card header is الرصيد + the amount only
+   3 export file names carry the app name and the date
+   4 the backup file name too
+   5 the archive swipes between its two lists
+   6 the bottom bar and the add button stay behind the keyboard
+   7 an x in the search box clears it
+   8 the search row sticks under the top bar
+   9 the cash book search sits under its two pills */
+var log = [];
+var S = window.K.S;
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function setVal(id, v) { var e = document.getElementById(id); if (e) { e.value = v; } return !!e; }
+function fire(el, type, val) {
+  var ev = new Event(type, { bubbles: true });
+  if (val !== undefined) { Object.defineProperty(ev, 'target', { value: el }); }
+  el.dispatchEvent(ev);
+}
+function type(el, v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
+function touch(el, type, x, y) {
+  var t = new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+  var ev = new TouchEvent(type, type === 'touchstart'
+    ? { touches: [t], targetTouches: [t], changedTouches: [t], bubbles: true, cancelable: true }
+    : { touches: [], targetTouches: [], changedTouches: [t], bubbles: true, cancelable: true });
+  el.dispatchEvent(ev);
+}
+function swipe(el, fromX, toX) { touch(el, 'touchstart', fromX, 400); touch(el, 'touchend', toX, 400); }
+
+var DATA = {
+  v: 3, settings: { lang: 'ar', cur: 'EGP', store: 'متجري' },
+  parties: [
+    { id: 'c1', kind: 'customer', name: 'حساب رئيسي أول', cur: 'EGP', created: '2026-12-01' },
+    { id: 'c2', kind: 'customer', name: 'حساب رئيسي تاني', cur: 'EGP', created: '2026-12-01' },
+    { id: 's1', kind: 'supplier', name: 'حساب فرعي أول', cur: 'EGP', created: '2026-12-01' },
+    { id: 's2', kind: 'supplier', name: 'حساب فرعي تاني', cur: 'USD', created: '2026-12-01' }
+  ],
+  entries: [
+    { id: 'e1', pid: 'c1', type: 'debt', amount: 1000, date: '2026-12-01', note: '', ts: 1 },
+    { id: 'e2', pid: 'c2', type: 'payment', amount: 400, date: '2026-12-02', note: '', ts: 2 },
+    { id: 'e3', pid: 's1', type: 'debt', amount: 900, date: '2026-12-03', note: '', ts: 3 },
+    { id: 'e4', pid: 's2', type: 'payment', amount: 300, date: '2026-12-04', note: '', ts: 4 }
+  ],
+  cash: [{ id: 'k1', type: 'sale', amount: 500, date: '2026-12-05', cur: 'EGP', note: '', ts: 5 }],
+  closings: []
+};
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    S.data = K.normalize(DATA);
+    S.lang = 'ar'; S.view = 'debts'; S.tab = 'customer'; S.month = 'all'; S.ccy = 'EGP';
+    S.q = ''; S.cq = ''; S.select = false; S.picked = {}; S.locked = false; S.histDepth = 0;
+    K.render();
+
+    /* ================= 1. the reports ================= */
+    var tx = K.specTx();
+    var secs = tx.blocks.filter(function (b) { return b.type === 'section'; })
+      .map(function (b) { return b.title; });
+    ok('#1 the transactions report has no currency section any more',
+      !secs.some(function (t) { return t === K.curName('EGP') || t === K.curName('USD'); }));
+    var kindSecs = secs.filter(function (t) { return t.indexOf(' · ') < 0; });
+    ok('#1 it opens with the main accounts, then the sub accounts',
+      kindSecs.length === 2 && kindSecs[0].indexOf(K.t('customers')) === 0 &&
+      kindSecs[1].indexOf(K.t('suppliers')) === 0);
+    var acctSecs = secs.filter(function (t) { return t.indexOf(' · ') > 0; });
+    ok('#1 every account has its own block, named with its type (' + acctSecs.length + ')',
+      acctSecs.length === 4 &&
+      acctSecs.filter(function (t) { return t.indexOf(' · ' + K.t('mainAccount') + ' · ') > 0; }).length === 2 &&
+      acctSecs.filter(function (t) { return t.indexOf(' · ' + K.t('subAccount') + ' · ') > 0; }).length === 2);
+    var txTables = tx.blocks.filter(function (b) { return b.type === 'table'; });
+    ok('#1 one table per account, so no table mixes a main and a sub account',
+      txTables.length === 4 && txTables.every(function (t) { return t.rows.length === 1; }));
+    ok('#1 each account table totals only that account (' + txTables[0].rows[0][0] + ')',
+      txTables[0].rows[0][1] === 'حساب رئيسي أول' && txTables[0].footer[3] === K.num(1000, 'EGP'));
+    var stmt = K.specStatement('s1');
+    ok('#1 the statement names the account type',
+      stmt.blocks[0].type === 'note' && stmt.blocks[0].text.indexOf(K.t('subAccount')) === 0);
+    var bs = K.specBalances();
+    var bRows = [];
+    bs.blocks.forEach(function (b) {
+      if (b.type === 'table') { b.rows.forEach(function (r) { if (r.length === 6) { bRows.push(r); } }); }
+    });
+    ok('#1 the balances report names the type on every row (' + bRows.length + ')',
+      bRows.length === 4 && bRows.every(function (r) {
+        return r[2] === K.t('mainAccount') || r[2] === K.t('subAccount');
+      }));
+    ok('#1 and it no longer adds accounts of one currency together',
+      bs.blocks.filter(function (b) {
+        return b.type === 'boxes' && b.items.some(function (i) { return String(i.label).indexOf(K.t('totals')) === 0; });
+      }).length === 0);
+    var html = K.specHtml(K.specTx());
+    ok('#1 the PDF html carries both type words', html.indexOf(K.t('mainAccount')) >= 0 &&
+      html.indexOf(K.t('subAccount')) >= 0);
+
+    /* ================= 2. the account card header ================= */
+    K.go('party', { partyId: 's1' });
+    ok('#2 the header label is الرصيد alone (' + q('.balance-card .lbl').textContent + ')',
+      q('.balance-card .lbl').textContent === K.t('balance'));
+    ok('#2 the direction word is gone from the header',
+      q('.balance-card').textContent.indexOf(K.t('mine')) < 0 &&
+      q('.balance-card').textContent.indexOf(K.t('onMe')) < 0);
+    ok('#2 the متبقي line and its duplicate amount are gone',
+      q('.balance-card').textContent.indexOf(K.t('remaining')) < 0);
+    var bigs = qa('.balance-card .big');
+    ok('#2 one balance, one amount (' + bigs.length + ')', bigs.length === 1);
+
+    /* ================= 3 and 4. the file names ================= */
+    var names = [];
+    var realOpen = K.openReport, realSave = K.N.saveFile, realBackup = K.N.backup;
+    K.openReport = function (spec, name) { names.push(name); };
+    K.N.saveFile = function (b64, name) { names.push(name); return 'started'; };
+    K.N.backup = function (json, name) { names.push(name); return 'started'; };
+    K.actions['pdf-tx']();
+    K.actions['pdf-balances']();
+    K.actions['pdf-cash']();
+    K.actions['pdf-statement']({ getAttribute: function () { return 's1'; } });
+    S.exporting = false; K.actions['xlsx']();
+    S.exporting = false; K.actions['backup']();
+    K.openReport = realOpen; K.N.saveFile = realSave; K.N.backup = realBackup;
+    ok('#3 every export is named سجل الحسابات + the date (' + names.length + ' files)',
+      names.length === 6 && names.every(function (n) {
+        return n.indexOf(K.t('appName')) === 0 && n.indexOf(K.today()) > 0;
+      }));
+    ok('#3 hesabat is gone from every file name',
+      names.every(function (n) { return n.toLowerCase().indexOf('hesabat') < 0; }));
+    ok('#3 the extensions are kept (' + names.map(function (n) { return n.split('.').pop(); }).join(',') + ')',
+      names[0].slice(-4) === '.pdf' && names[4].slice(-5) === '.xlsx' && names[5].slice(-5) === '.json');
+    ok('#4 the backup file is سجل الحسابات + the date (' + names[5] + ')',
+      names[5].indexOf(K.t('appName')) === 0 && names[5].indexOf(K.today()) > 0);
+
+    /* ================= 5. the archive swipe ================= */
+    S.view = 'archive'; S.archKind = 'debts'; S.partyId = null; K.render();
+    ok('#5 the archive opens on its debts list', S.archKind === 'debts' && !!q('[data-act=archive-tab]'));
+    swipe(document.body, 300, 120);
+    ok('#5 a swipe left goes to the cash list (' + S.archKind + ')', S.archKind === 'cash');
+    swipe(document.body, 120, 300);
+    ok('#5 a swipe right comes back to the debts list (' + S.archKind + ')', S.archKind === 'debts');
+
+    /* ================= 6. the keyboard ================= */
+    S.view = 'debts'; S.tab = 'customer'; K.render();
+    var inp = q('input[data-act=search]');
+    inp.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    ok('#6 the keyboard class is on while the search has the focus',
+      document.body.classList.contains('kbd'));
+    ok('#6 the bottom bar and the add button are hidden behind it',
+      getComputedStyle(q('.nav')).display === 'none' && getComputedStyle(q('.fab')).display === 'none');
+    inp.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    ok('#6 and they come back when the keyboard closes',
+      !document.body.classList.contains('kbd') &&
+      getComputedStyle(q('.nav')).display !== 'none' && getComputedStyle(q('.fab')).display !== 'none');
+
+    /* ================= 7. the clear button ================= */
+    var xb = q('.searchbox .xbtn');
+    ok('#7 the search box has an x', !!xb && xb.textContent === '×');
+    ok('#7 it is hidden while the box is empty', !!xb && xb.classList.contains('hide'));
+    type(q('input[data-act=search]'), 'أول');
+    ok('#7 it shows as soon as there is text', !q('.searchbox .xbtn').classList.contains('hide'));
+    ok('#7 the list filtered itself (' + qa('#list-body .row').length + ' of 2)',
+      qa('#list-body .row').length === 1);
+    click(q('.searchbox .xbtn'));
+    ok('#7 one tap clears the box and the list comes back (val=' + q('input[data-act=search]').value +
+      ' q=' + S.q + ' rows=' + qa('#list-body .row').length + ')',
+      q('input[data-act=search]').value === '' && S.q === '' && qa('#list-body .row').length === 2);
+    ok('#7 and the x hides again', q('.searchbox .xbtn').classList.contains('hide'));
+
+    /* ================= 8. the sticky search ================= */
+    var tb = q('.toolbar');
+    ok('#8 the search row is sticky (' + getComputedStyle(tb).position + ')',
+      getComputedStyle(tb).position === 'sticky');
+    ok('#8 it sticks right under the top bar (' + document.documentElement.style.getPropertyValue('--topbar-h') + ')',
+      document.documentElement.style.getPropertyValue('--topbar-h').length > 1 &&
+      parseInt(getComputedStyle(tb).top, 10) === q('.topbar').offsetHeight);
+
+    /* ================= 9. the cash book order ================= */
+    K.go('cash');
+    var body = q('.content');
+    var pills = body.querySelector('.pills'), tool = body.querySelector('.toolbar');
+    ok('#9 the search sits under أرشيف المعاملات and إنهاء المعاملات',
+      !!pills && !!tool && (pills.compareDocumentPosition(tool) & Node.DOCUMENT_POSITION_FOLLOWING) > 0);
+    ok('#9 and it is sticky there too (' + getComputedStyle(tool).position + ')',
+      getComputedStyle(tool).position === 'sticky');
+    var cx = q('.searchbox .xbtn');
+    type(q('input[data-act=search-cash]'), 'بيع');
+    ok('#9 the cash search has its own x', !!cx && !q('.searchbox .xbtn').classList.contains('hide'));
+    click(q('.searchbox .xbtn'));
+    ok('#9 and it clears the cash search',
+      S.cq === '' && q('input[data-act=search-cash]').value === '');
+    /* 2.12b: the دخل / مصروف bar hides behind the keyboard too */
+    var cin = q('input[data-act=search-cash]');
+    cin.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    ok('#6 the cash income / expense bar hides behind the keyboard as well (' +
+      getComputedStyle(q('.actionbar')).display + ')',
+      document.body.classList.contains('kbd') && getComputedStyle(q('.actionbar')).display === 'none');
+    cin.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    ok('#6 and it comes back with the keyboard closed',
+      !document.body.classList.contains('kbd') && getComputedStyle(q('.actionbar')).display !== 'none');
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message) + ' @ ' + (err && err.stack ? String(err.stack).split('\n')[1] : ''));
+  }
+  var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+  document.body.appendChild(pre);
+}, 300); });
+</script>
+</body></html>

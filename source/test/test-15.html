@@ -1,0 +1,207 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script><script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+var log = [];
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function setVal(id, v) { var e = document.getElementById(id); if (e) { e.value = v; } return !!e; }
+
+window.addEventListener('load', function () { setTimeout(function () { try {
+  /* ---------- 4) currency list must offer all three currencies ---------- */
+  var egpOnly = function () {
+    K.S.data.parties.forEach(function (p) { p.cur = 'EGP'; });
+    K.S.data.cash.forEach(function (c) { c.cur = 'EGP'; });
+    K.S.data.settings.cur = 'EGP';
+  };
+  egpOnly();
+  K.go('cash');
+  click(qa('[data-act=open-cash-new]')[0]);
+  click(q('#f-cur-btn'));
+  var codes = qa('#f-cur-menu .dditem').map(function (b) { return b.getAttribute('data-v'); });
+  ok('cash form lists every money currency (' + codes.join(',') + ')',
+    codes.length === K.curList('cash').length && codes.indexOf('USD') >= 0 && codes.indexOf('ILS') >= 0 &&
+    codes.indexOf('EUR') >= 0 && codes.indexOf('GOLD') < 0);
+  click(q('#f-cur-menu .dditem')); K.closeSheet();
+  K.go('debts');
+  click(q('.fab'));
+  click(q('#f-cur-btn'));
+  var codes2 = qa('#f-cur-menu .dditem').map(function (b) { return b.getAttribute('data-v'); });
+  ok('party form lists every unit, gold included (' + codes2.join(',') + ')',
+    codes2.length === K.CUR.length && codes2.indexOf('USD') >= 0 && codes2.indexOf('EUR') >= 0 &&
+    codes2.indexOf('GOLD') >= 0);
+  K.closeSheet();
+  /* restore the seed: the checks above rewrote every currency to EGP */
+  K.S.data = JSON.parse(JSON.stringify(window.SEED));
+  K.persist(); K.S.ccy = 'EGP'; K.render();
+
+  /* ---------- 3) sort sheet with newest ---------- */
+  K.go('debts'); K.S.sort = 'balance'; K.render();
+  click(q('[data-act=open-sort]'));
+  var sortRows = qa('.sheet [data-act=set-sort]').map(function (b) { return b.getAttribute('data-v'); });
+  ok('sort sheet offers balance/name/newest', sortRows.join(',') === 'balance,name,newest');
+  click(qa('.sheet [data-act=set-sort]')[2]);
+  ok('newest selected', K.S.sort === 'newest');
+  var expected = K.S.data.parties.filter(function (p) { return p.kind === K.S.tab; })
+    .slice().sort(function (a, b) {
+      var da = K.lastDate(a), db = K.lastDate(b);
+      if (da !== db) { return da < db ? 1 : -1; }
+      return String(a.name).localeCompare(String(b.name));
+    })[0];
+  var firstRow = q('#list-body .row .nm');
+  ok('newest sorts by latest movement (' + (firstRow ? firstRow.textContent : '') + ')',
+    !!firstRow && firstRow.textContent === expected.name);
+  ok('sort button shows the current sort', q('[data-act=open-sort]').textContent.indexOf('الأحدث') >= 0);
+
+  /* ---------- 5) أخذت increases the balance in green ---------- */
+  K.S.sort = 'balance'; K.render();
+  click(qa('#list-body .row')[0]);
+  var pid = K.S.partyId;
+  var p = K.party(pid);
+  var bal0 = K.partyBalance(p);
+  var tookBtn = q('.actionbar [data-act=open-entry-new][data-type=debt]');
+  ok('the in button creates a debt entry', !!tookBtn && tookBtn.textContent.indexOf(K.t('took')) >= 0);
+  var gaveBtn = q('.actionbar [data-act=open-entry-new][data-type=payment]');
+  ok('the out button creates a payment entry', !!gaveBtn && gaveBtn.textContent.indexOf(K.t('gave')) >= 0);
+  click(tookBtn);
+  ok('the in sheet is titled مبلغ وارد', q('.sheet h2').textContent.indexOf(K.t('takeAmount')) >= 0);
+  setVal('f-amount', '100'); setVal('f-date', K.today());
+  click(q('.sheet form button[type=submit]'));
+  ok('took raised the balance by 100 (' + bal0 + ' -> ' + K.partyBalance(K.party(pid)) + ')',
+    Math.abs(K.partyBalance(K.party(pid)) - (bal0 + 100)) < 0.01);
+  var topRow = q('#app .list .op');
+  ok('the in row is green and labelled وارد',
+    !!topRow && topRow.querySelector('.a').classList.contains('green') && topRow.textContent.indexOf(K.t('took')) >= 0);
+  gaveBtn = q('.actionbar [data-act=open-entry-new][data-type=payment]');
+  click(gaveBtn);
+  ok('the out sheet is titled مبلغ صادر', !!q('.sheet h2') && q('.sheet h2').textContent.indexOf(K.t('giveAmount')) >= 0);
+  setVal('f-amount', '40'); setVal('f-date', K.today());
+  var bal1 = K.partyBalance(K.party(pid));
+  click(q('.sheet form button[type=submit]'));
+  ok('gave lowered the balance by 40', Math.abs(K.partyBalance(K.party(pid)) - (bal1 - 40)) < 0.01);
+  var topRow2 = q('#app .list .op');
+  ok('the out row is red and labelled صادر',
+    !!topRow2 && topRow2.querySelector('.a').classList.contains('red') && topRow2.textContent.indexOf(K.t('gave')) >= 0);
+
+  /* ---------- 2) export inside a closed folder ---------- */
+  K.go('debts');
+  K.S.archKind = 'cash'; K.go('archive');
+  var folder = q('.folder');
+  ok('archive shows the closed folder', !!folder);
+  click(folder);
+  ok('folder screen has PDF + Excel export',
+    !!q('.actionbar [data-act=pdf-closing]') && !!q('.actionbar [data-act=xlsx-closing]'));
+  var curBlocks = qa('.curblock');
+  ok('folder header has a block per currency (' + curBlocks.length + ')', curBlocks.length >= 3);
+  ok('each block shows income, expense and net', curBlocks.every(function (b) { return b.querySelectorAll('.tot').length === 3; }));
+  var curSecs = qa('.sec h2').map(function (h) { return h.textContent; });
+  ok('folder lists are split by currency (' + curSecs.join(' / ') + ')', curSecs.length >= 3);
+  click(q('.actionbar [data-act=pdf-closing]'));
+  ok('PDF preview opened for the folder', !!K.S.report && K.S.report.spec.title === K.t('closingReport'));
+  var types = K.S.report.spec.blocks.map(function (b) { return b.type; }).join(',');
+  var groups = (types.match(/section,boxes,table/g) || []).length;
+  ok('report has one boxes+table block per currency (' + groups + ')', groups >= 3);
+  var sumTbl = K.S.report.spec.blocks.filter(function (b) { return b.type === 'table'; })[0];
+  ok('report starts with a per-currency summary (' + (sumTbl ? sumTbl.rows.length : 0) + ' rows)', !!sumTbl && sumTbl.rows.length >= 3);
+  var tbls = K.S.report.spec.blocks.filter(function (b) { return b.type === 'table'; });
+  var totalRows = tbls.slice(1).reduce(function (n, b) { return n + b.rows.length; }, 0);
+  ok('report lists every transaction (' + totalRows + ')', totalRows >= 6);
+  K.closeReport();
+  var sheetsSeen = null;
+  var origBuild = window.KXlsx.build;
+  window.KXlsx.build = function (s) { sheetsSeen = s.map(function (x) { return x.name; }); return origBuild(s); };
+  click(q('.actionbar [data-act=xlsx-closing]'));
+  window.KXlsx.build = origBuild;
+  ok('excel export has a totals sheet plus one per currency (' + (sheetsSeen || []).join(',') + ')',
+    !!sheetsSeen && sheetsSeen.length >= 4);
+
+  /* ---------- 1) select + delete closed folders ---------- */
+  K.go('archive');
+  click(q('.sec [data-act=start-select]'));
+  ok('folder select mode starts', K.S.select === true && !!q('.folder .pick'));
+  click(q('.folder'));
+  ok('folder picked', !!K.S.picked[Object.keys(K.S.picked)[0]] && q('.folder').classList.contains('picked'));
+  var delBtn = q('[data-act=delete-selected-folders]');
+  ok('delete button counts the picks', !!delBtn && delBtn.textContent.indexOf('(1)') >= 0);
+  click(delBtn);
+  ok('delete asks for confirmation', !!q('.sheet [data-act=confirm-del-folders]'));
+  var closings0 = K.S.data.closings.length;
+  var pickedId = Object.keys(K.S.picked)[0];
+  var pickedTxs = K.S.data.cash.filter(function (c) { return c.closingId === pickedId; }).length;
+  ok('confirm sheet counts that folder transactions', q('.sheet').textContent.indexOf(String(pickedTxs)) >= 0);
+  click(q('.sheet [data-act=confirm-del-folders]'));
+  ok('folder deleted', K.S.data.closings.length === closings0 - 1);
+  ok('its transactions deleted too', K.S.data.cash.filter(function (c) { return c.closingId === pickedId; }).length === 0);
+  ok('select mode ended', K.S.select === false && !q('[data-act=delete-selected-folders]'));
+
+  /* ---------- 3) customers and suppliers keep separate balances ---------- */
+  K.S.select = false; K.S.picked = {}; K.S.sort = 'balance'; K.S.month = 'all'; K.S.q = '';
+  K.go('debts'); K.S.tab = 'customer'; K.render();
+  var cur0 = K.ccyActive();
+  var sc = K.kindSplit('customer')[cur0] || { pos: 0, neg: 0 };
+  var amts = qa('.totals .tot .amt').map(function (e) { return e.textContent; });
+  ok('customers tab shows the customers own balance', amts[0] === K.money(sc.pos, cur0));
+  ok('customers tab does not borrow the suppliers figure', amts[1] === K.money(sc.neg, cur0));
+  var custText = document.getElementById('app').textContent;
+  var ss = K.kindSplit('supplier')[cur0] || { pos: 0, neg: 0 };
+  ok('supplier total is not printed on the customers tab', ss.pos <= 0.004 || custText.indexOf(K.num(ss.pos)) < 0);
+  K.S.tab = 'supplier'; K.render();
+  var amts2 = qa('.totals .tot .amt').map(function (e) { return e.textContent; });
+  var lbls2 = qa('.totals .tot .lbl').map(function (e) { return e.textContent; });
+  /* 2.11: both tabs read the direction — وارد is the positive side, صادر the negative */
+  ok('suppliers tab: وارد carries what came in (' + amts2[0] + ')', amts2[0] === K.money(ss.pos, cur0));
+  ok('suppliers tab: صادر carries what went out (' + amts2[1] + ')', amts2[1] === K.money(ss.neg, cur0));
+  ok('suppliers tab: the labels are وارد / صادر', lbls2[0] === K.t('mine') && lbls2[1] === K.t('onMe'));
+  ok('suppliers list has only suppliers', qa('#list-body .row').length === K.S.data.parties.filter(function (p) { return p.kind === 'supplier'; }).length);
+
+  /* the same direction in the balances report and the Excel export */
+  var bspec = K.specBalances();
+  /* 2.12: the balances report lists each account on its own row with its type, and the
+     per-currency totals that added accounts together are gone */
+  var bTables = bspec.blocks.filter(function (b) { return b.type === 'table'; });
+  var allRows = [];
+  bTables.forEach(function (t) { t.rows.forEach(function (r) { if (r.length === 6) { allRows.push(r); } }); });
+  ok('report: every account row names its type (حساب رئيسي / حساب فرعي)',
+    allRows.length > 0 && allRows.every(function (r) {
+      return r[2] === K.t('mainAccount') || r[2] === K.t('subAccount');
+    }));
+  ok('report: no total adds the accounts of one currency together',
+    bspec.blocks.filter(function (b) {
+      return b.type === 'boxes' && b.items.some(function (i) {
+        return String(i.label).indexOf(K.t('totals')) === 0;
+      });
+    }).length === 0);
+  var supTbl = bspec.blocks.filter(function (b) { return b.type === 'table'; })[1];
+  ok('report: every supplier row carries its own status',
+    !!supTbl && supTbl.rows.every(function (r) { return r[5] === K.t('onMe') || r[5] === K.t('mine') || r[5] === K.t('settled'); }));
+  var xrows = null;
+  var ob = window.KXlsx.build;
+  window.KXlsx.build = function (s) { xrows = s[0].rows; return ob(s); };
+  K.actions['xlsx']();
+  window.KXlsx.build = ob;
+  ok('excel: balances sheet has type + status columns',
+    !!xrows && xrows[0].length === 9 && xrows[0][2] === K.t('accountType') &&
+      xrows[0][7] === K.t('state') && xrows[0][8] === K.t('note'));
+  ok('excel: supplier rows are marked by direction',
+    !!xrows && xrows.some(function (r) {
+      return r[2] === K.t('subAccount') && (r[7] === K.t('mine') || r[7] === K.t('onMe'));
+    }));
+
+  /* ---------- en labels ---------- */
+  K.S.lang = 'en'; K.render(); K.go('debts');
+  var p2 = K.party(pid);
+  K.go('party', { partyId: pid });
+  var enTook = q('.actionbar [data-act=open-entry-new][data-type=debt]');
+  ok('en: the in button still increases the balance', !!enTook && enTook.textContent.toLowerCase().indexOf('in') >= 0);
+
+  } catch (err) { log.push('FAIL threw: ' + (err && err.message) + ' @ ' + (err && err.stack ? err.stack.split('\n')[1] : '')); }
+  var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+  document.body.appendChild(pre);
+}, 200); });
+</script>
+</body></html>

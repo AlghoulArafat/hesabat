@@ -1,0 +1,184 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script><script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script>
+<script src="../app/assets/local.js"></script><script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 2.13:
+   1 the cash book income / expense bar hides behind the keyboard like the tabs
+   2 closing the keyboard leaves the search box, and the typed text stays with the list filtered
+   3 the previous-version restore asks first, names the snapshot and reports what came back */
+var log = [];
+var S = window.K.S;
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function type(el, v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
+function toast() { var t = document.getElementById('toast-root'); return t ? t.textContent : ''; }
+function clearToast() { var t = document.getElementById('toast-root'); if (t) { t.innerHTML = ''; } }
+
+var DATA = {
+  v: 3, settings: { lang: 'ar', cur: 'EGP', store: 'متجري' },
+  parties: [
+    { id: 'c1', kind: 'customer', name: 'أحمد محمد', cur: 'EGP', created: '2026-12-01' },
+    { id: 'c2', kind: 'customer', name: 'محمود عبد الرحمن', cur: 'EGP', created: '2026-12-01' },
+    { id: 's1', kind: 'supplier', name: 'مورد الخضار', cur: 'EGP', created: '2026-12-01' }
+  ],
+  entries: [
+    { id: 'e1', pid: 'c1', type: 'debt', amount: 1000, date: '2026-12-01', note: '', ts: 1 },
+    { id: 'e2', pid: 'c2', type: 'payment', amount: 400, date: '2026-12-02', note: '', ts: 2 },
+    { id: 'e3', pid: 's1', type: 'debt', amount: 900, date: '2026-12-03', note: '', ts: 3 }
+  ],
+  cash: [{ id: 'k1', type: 'sale', amount: 500, date: '2026-12-05', cur: 'EGP', note: 'بيع', ts: 5 }],
+  closings: []
+};
+
+/* a fake bridge that keeps the data and one snapshot */
+var SNAP = { parties: DATA.parties.slice(0, 2), entries: DATA.entries.slice(0, 1), cash: [], settings: DATA.settings, v: 3 };
+var store = { text: JSON.stringify(DATA) };
+var calls = [];
+var FAKE = {
+  loadData: function () { return store.text; },
+  saveData: function (j) { store.text = j; return 'ok'; },
+  backup: function () { return 'started'; },
+  restore: function () { return 'started'; },
+  takeRestore: function () { return ''; },
+  hasPin: function () { return '0'; }, setPin: function () { return 'ok'; },
+  verifyPin: function () { return '1'; }, clearPin: function () { return 'ok'; },
+  snaps: function () { return JSON.stringify([{ n: 'hesabat-snap-20261212-201500.json', t: 0, z: 10 }]); },
+  readSnap: function (n) { calls.push('read:' + n); return JSON.stringify({ app: 'hesabat-personal', data: SNAP }); },
+  restoreSnap: function (n) {
+    calls.push('restore:' + n);
+    if (window.__SNAP_FAIL) { return 'err:verify'; }
+    store.text = JSON.stringify(SNAP);
+    return 'ok';
+  },
+  exportPdf: function () { return 'started'; },
+  saveFile: function () { return 'started'; },
+  dial: function () { return 'ok'; },
+  toast: function () {}
+};
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    K.N = FAKE;
+    S.data = K.normalize(DATA);
+    S.lang = 'ar'; S.view = 'cash'; S.tab = 'customer'; S.month = 'all'; S.ccy = 'EGP';
+    S.q = ''; S.cq = ''; S.select = false; S.picked = {}; S.locked = false; S.histDepth = 0;
+    K.render();
+
+    /* ================= 1. the cash book bar ================= */
+    var bar = q('.actionbar');
+    ok('#1 the cash book has its income / expense bar', !!bar &&
+      bar.textContent.indexOf(K.t('income')) >= 0 && bar.textContent.indexOf(K.t('expense')) >= 0);
+    var cin = q('input[data-act=search-cash]');
+    cin.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    ok('#1 the bar hides behind the keyboard (' + getComputedStyle(bar).display + ')',
+      document.body.classList.contains('kbd') && getComputedStyle(q('.actionbar')).display === 'none');
+    ok('#1 and the bottom tabs hide with it (' + getComputedStyle(q('.nav')).display + ')',
+      getComputedStyle(q('.nav')).display === 'none');
+
+    /* ================= 2. closing the keyboard leaves the search box ================= */
+    type(cin, 'بيع');
+    ok('#2 the list is filtered while typing (' + K.visibleCashIds().length + ' of 1)',
+      S.cq === 'بيع' && K.visibleCashIds().length === 1);
+    cin.focus();
+    K.kbdClose();                                  /* the keyboard is back down */
+    ok('#2 the focus leaves the box', document.activeElement !== cin);
+    ok('#2 the typed text stays (' + cin.value + ')', cin.value === 'بيع' && S.cq === 'بيع');
+    ok('#2 the list stays filtered (' + K.visibleCashIds().length + ')', K.visibleCashIds().length === 1);
+    ok('#2 the bar and the tabs come back',
+      !document.body.classList.contains('kbd') &&
+      getComputedStyle(q('.actionbar')).display !== 'none' &&
+      getComputedStyle(q('.nav')).display !== 'none');
+
+    /* ================= 3. the previous-version restore ================= */
+    K.go('settings');
+    clearToast();
+    window.__SNAP_FAIL = false;
+    calls = [];
+    K.actions['restore-prev']();
+    ok('#3 it reads the snapshots (' + calls.join(',') + ')',
+      calls[0] === 'read:hesabat-snap-20261212-201500.json');
+    var pick = q('[data-act=pick-snap]');
+    ok('#3 it opens a list of the snapshots to choose from', !!pick);
+    var sheet = q('.sheet');
+    ok('#3 the list is titled اختيار نسخة (' + (sheet ? sheet.textContent.slice(0, 30) : '') + ')',
+      !!sheet && sheet.textContent.indexOf(K.t('snapPickTitle')) >= 0);
+    var body = sheet ? sheet.textContent : '';
+    ok('#3 the row names the snapshot date', body.indexOf(K.fmtDate('2026-12-12')) >= 0 && body.indexOf('20:15') >= 0);
+    ok('#3 and what it holds', body.indexOf(K.t('accountsN')) >= 0 && body.indexOf(K.t('entriesN')) >= 0);
+    click(pick);
+    ok('#3 picking one asks before restoring', !!q('[data-act=confirm-yes]') &&
+      q('.sheet').textContent.indexOf(K.t('restorePrevTitle')) >= 0);
+    clearToast();
+    click(q('[data-act=confirm-yes]'));
+    ok('#3 the confirm calls the bridge with that snapshot (' + calls.join(',') + ')',
+      calls.indexOf('restore:hesabat-snap-20261212-201500.json') > 0);
+    ok('#3 the data on screen is the snapshot (' + S.data.parties.length + ' accounts)',
+      S.data.parties.length === 2 && S.data.entries.length === 1);
+    ok('#3 it says what came back (' + toast() + ')',
+      toast().indexOf(K.t('restoreDoneN', { p: 2, e: 1 })) >= 0);
+
+    /* the identical case */
+    clearToast();
+    calls = [];
+    K.actions['restore-prev']();
+    click(q('[data-act=pick-snap]'));
+    click(q('[data-act=confirm-yes]'));
+    ok('#3 restoring the same data says so instead of a plain success (' + toast() + ')',
+      toast().indexOf(K.t('restoreSame')) >= 0);
+
+    /* a bridge failure carries no code in front of the user */
+    clearToast();
+    window.__SNAP_FAIL = true;
+    K.actions['restore-prev']();
+    click(q('[data-act=pick-snap]'));
+    click(q('[data-act=confirm-yes]'));
+    ok('#3 a failed restore shows a plain message with no code (' + toast() + ')',
+      toast() === K.t('restoreFailed'));
+    window.__SNAP_FAIL = false;
+
+    /* no snapshot at all */
+    clearToast();
+    var realSnaps = K.N.snaps;
+    K.N.snaps = function () { return '[]'; };
+    K.actions['restore-prev']();
+    ok('#3 with no snapshot it says so (' + toast() + ')', toast().indexOf(K.t('noPrev')) >= 0);
+    K.N.snaps = realSnaps;
+
+    /* ================= 4. the file restore path ================= */
+    clearToast();
+    var logged = [];
+    var realWarn = console.warn;
+    console.warn = function (m) { logged.push(String(m)); };
+    K.onBridge('restore', 'error:picker died');
+    console.warn = realWarn;
+    ok('#4 a picker failure shows a plain message and logs the reason (' + toast() + ')',
+      toast() === K.t('restoreFailed') && logged.join(' ').indexOf('picker died') >= 0);
+    clearToast();
+    K.N.takeRestore = function () { return JSON.stringify({ app: 'hesabat-personal', data: DATA }); };
+    S.data = K.normalize(SNAP);
+    K.onBridge('restore', 'ok');
+    ok('#4 a file with more data reports the counts (' + toast() + ')',
+      toast().indexOf(K.t('restoreDoneN', { p: 3, e: 3 })) >= 0);
+    clearToast();
+    K.onBridge('restore', 'ok');
+    ok('#4 the same file twice says the data matches (' + toast() + ')',
+      toast().indexOf(K.t('restoreSame')) >= 0);
+    clearToast();
+    K.N.takeRestore = function () { return 'not json'; };
+    K.onBridge('restore', 'ok');
+    ok('#4 an unreadable file is still refused (' + toast() + ')',
+      toast().indexOf(K.t('restoreFailed')) >= 0);
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message) + ' @ ' + (err && err.stack ? String(err.stack).split('\n')[1] : ''));
+  }
+  var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+  document.body.appendChild(pre);
+}, 300); });
+</script>
+</body></html>

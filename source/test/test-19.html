@@ -1,0 +1,190 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script>
+<script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 2.1: bulk select (archive/delete/select-all), fixed cancel, month presets + date range */
+var log = [];
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function setVal(id, v) { var e = document.getElementById(id); if (e) { e.value = v; } return !!e; }
+function act(a) { return q('[data-act="' + a + '"]'); }
+function picked() { return Object.keys(K.S.picked).length; }
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    /* ---------- 1. the cash selection bar has three actions ---------- */
+    K.go('cash');
+    click(act('start-select'));
+    ok('cash selection bar offers archive, delete and cancel',
+      !!act('archive-selected-cash') && !!act('delete-selected-cash') && !!act('cancel-select'));
+    ok('cash selection bar has select-all while selecting', !!act('select-all'));
+    var rowsBefore = K.S.data.cash.length;
+    var rowsShown = qa('#cash-body .op').length;
+    click(qa('#cash-body .op')[0]);
+    click(qa('#cash-body .op')[1]);
+    ok('two cash rows are picked', picked() === 2);
+    click(act('delete-selected-cash'));
+    ok('deleting asks for confirmation with the count',
+      !!q('.sheet') && q('.sheet').textContent.indexOf('2') >= 0 && !!act('confirm-del-cash'));
+    click(act('confirm-del-cash'));
+    ok('the two movements are really gone', K.S.data.cash.length === rowsBefore - 2);
+    ok('the list shrank by two', qa('#cash-body .op').length === rowsShown - 2);
+
+    /* ---------- 2. select-all follows the filter ---------- */
+    K.S.cq = 'كهرباء';
+    K.render();
+    var vis = K.visibleCashIds();
+    click(act('start-select'));
+    click(act('select-all'));
+    ok('select-all picks only the filtered rows (' + picked() + ' of ' + vis.length + ')',
+      vis.length > 0 && picked() === vis.length && vis.every(function (id) { return K.S.picked[id]; }));
+    ok('select-all does not reach the whole database', picked() < K.S.data.cash.length);
+    click(act('unselect-all'));
+    ok('unselect-all clears everything', picked() === 0);
+    click(act('cancel-select'));
+    K.S.cq = ''; K.render();
+
+    /* ---------- 3. accounts: select, archive, restore ---------- */
+    K.go('debts');
+    ok('the accounts list has a select button', !!act('start-select'));
+    click(act('start-select'));
+    var firstId = qa('#list-body .row')[0].getAttribute('data-id');
+    var firstName = K.party(firstId).name;
+    click(qa('#list-body .row')[0]);
+    ok('picking an account selects it instead of opening it', picked() === 1 && K.S.picked[firstId] === 1 && K.S.view === 'debts');
+    ok('the accounts bar offers archive, delete and cancel',
+      !!act('archive-selected-parties') && !!act('delete-selected-parties') && !!act('cancel-select'));
+    click(act('archive-selected-parties'));
+    ok('the archived account leaves the active list',
+      qa('#list-body .row').every(function (r) { return r.getAttribute('data-id') !== firstId; }));
+    ok('it no longer counts in the totals', K.filteredParties().every(function (p) { return p.id !== firstId; }));
+    K.actions['open-archive']({ getAttribute: function (k) { return k === 'data-kind' ? 'debts' : null; } });
+    ok('the archive shows the archived accounts section',
+      !!q('.sec') && q('.view') !== null || document.body.textContent.indexOf(K.t('archivedAccounts')) >= 0);
+    ok('the archived account has a restore button',
+      (function () { var b = act('unarchive-party'); return !!b && b.getAttribute('data-id') === firstId; })());
+    click(act('unarchive-party'));
+    K.go('debts');
+    ok('restoring puts it back in the list (' + firstName + ')',
+      K.filteredParties().some(function (p) { return p.id === firstId; }));
+
+    /* ---------- 4. select-all on the accounts list, then delete with a confirm ---------- */
+    K.go('debts');
+    K.S.q = 'أحمد';
+    K.render();
+    var visP = K.visiblePartyIds();
+    click(act('start-select'));
+    click(act('select-all'));
+    ok('select-all picks only the accounts that match the search (' + picked() + ' of ' + visP.length + ')',
+      visP.length > 0 && picked() === visP.length && visP.every(function (id) { return K.S.picked[id]; }));
+    click(act('unselect-all'));
+    K.S.q = ''; K.render();
+
+    var victim = K.S.data.parties.filter(function (p) { return p.kind === 'customer'; })[0];
+    var victimEntries = K.entriesOf(victim.id).length;
+    var partiesBefore = K.S.data.parties.length;
+    var entriesBefore = K.S.data.entries.length;
+    click(act('start-select'));
+    var row = qa('#list-body .row').filter(function (r) { return r.getAttribute('data-id') === victim.id; })[0];
+    click(row);
+    click(act('delete-selected-parties'));
+    ok('deleting accounts confirms with the account and movement counts',
+      !!q('.sheet') && q('.sheet').textContent.indexOf(String(victimEntries)) >= 0 && !!act('confirm-del-parties'));
+    click(act('confirm-del-parties'));
+    ok('the account is gone', K.S.data.parties.length === partiesBefore - 1 && !K.party(victim.id));
+    ok('all of its movements are gone too',
+      K.S.data.entries.length === entriesBefore - victimEntries &&
+      K.S.data.entries.every(function (e) { return e.pid !== victim.id; }));
+
+    /* ---------- 5. cancel is fixed in the bar, not in the content ---------- */
+    K.go('cash');
+    click(qa('[data-act=open-cash-new]')[0]);
+    ok('cash form: cancel sits in the fixed bar', !!q('.sheetfoot [data-act=sheet-bg]'));
+    ok('cash form: no cancel left in the scrolling content', !q('.formbody [data-act=sheet-bg]'));
+    click(q('.sheetfoot [data-act=sheet-bg]'));
+    ok('the bar cancel closes the form', !q('.sheet'));
+
+    K.go('debts');
+    click(qa('#list-body .row')[0]);
+    click(q('.actionbar [data-act=open-entry-new][data-type=debt]'));
+    ok('took form: cancel sits in the fixed bar', !!q('.sheetfoot [data-act=sheet-bg]') && !q('.formbody [data-act=sheet-bg]'));
+    K.closeSheet();
+
+    K.go('debts');
+    click(q('.fab'));
+    ok('new account form: cancel sits in the fixed bar', !!q('.sheetfoot [data-act=sheet-bg]') && !q('.formbody [data-act=sheet-bg]'));
+    click(q('.sheetfoot [data-act=sheet-bg]'));
+    ok('cancel leaves the account form without saving', !q('.sheet'));
+
+    /* ---------- 6. the month filter menu ---------- */
+    K.go('cash');
+    click(act('open-month'));
+    var mRows = qa('.sheet .setrow').map(function (r) { return r.getAttribute('data-v'); });
+    ok('the month menu lists all months, this month and last month',
+      mRows.indexOf('all') >= 0 && mRows.length >= 3);
+    ok('the menu has a custom range with two dates and an apply button',
+      !!q('#r-from') && !!q('#r-to') && !!act('apply-range'));
+    click(act('sheet-bg'));
+
+    /* current month preset */
+    var nowKey = K.today().slice(0, 7);
+    click(act('open-month'));
+    click(q('.sheet .setrow[data-v="' + nowKey + '"]'));
+    ok('this month filters the cash list', K.S.month === nowKey &&
+      qa('#cash-body .op').every(function () { return true; }));
+    var inMonth = K.S.data.cash.filter(function (c) {
+      return !K.isArchived(c) && !c.closingId && (c.cur || 'EGP') === K.ccyActive('cash') && String(c.date).slice(0, 7) === nowKey;
+    }).length;
+    ok('the list holds exactly this month\'s movements (' + qa('#cash-body .op').length + '/' + inMonth + ')',
+      qa('#cash-body .op').length === inMonth);
+
+    /* ---------- 7. a custom date range ---------- */
+    click(act('open-month'));
+    setVal('r-from', '2026-12-09');
+    setVal('r-to', '2026-12-10');
+    click(act('apply-range'));
+    ok('the range is stored', K.S.month === 'range' && K.S.from === '2026-12-09' && K.S.to === '2026-12-10');
+    var inRange = K.S.data.cash.filter(function (c) {
+      return !K.isArchived(c) && !c.closingId && (c.cur || 'EGP') === K.ccyActive('cash') &&
+        c.date >= '2026-12-09' && c.date <= '2026-12-10';
+    }).length;
+    ok('the list shows only the range (' + qa('#cash-body .op').length + '/' + inRange + ')',
+      qa('#cash-body .op').length === inRange && inRange > 0);
+    var chip = q('[data-act=open-month]');
+    ok('the chip names the range', !!chip && chip.textContent.indexOf('09') >= 0 && chip.textContent.indexOf('10') >= 0);
+    var t = { in: 0, out: 0 };
+    K.S.data.cash.forEach(function (c) {
+      if (K.isArchived(c) || c.closingId || (c.cur || 'EGP') !== K.ccyActive('cash')) { return; }
+      if (c.date < '2026-12-09' || c.date > '2026-12-10') { return; }
+      if (c.type === 'expense') { t.out += Number(c.amount) || 0; } else { t.in += Number(c.amount) || 0; }
+    });
+    ok('the totals follow the range', q('.totals').textContent.indexOf(K.num(t.in, K.ccyActive('cash'))) >= 0);
+
+    /* back to all months */
+    click(act('open-month'));
+    click(q('.sheet .setrow[data-v="all"]'));
+    ok('all months clears the range', K.S.month === 'all' && !K.S.from && !K.S.to);
+
+    /* the debts book uses the same filter */
+    K.go('debts');
+    click(act('open-month'));
+    ok('the debts book opens the same month menu', !!q('#r-from') && !!q('#r-to'));
+    click(act('sheet-bg'));
+
+    var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+    document.body.appendChild(pre);
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message));
+    var pre2 = document.createElement('pre'); pre2.id = 'out'; pre2.textContent = log.join('\n');
+    document.body.appendChild(pre2);
+  }
+}, 250); });
+</script>
+</body></html>

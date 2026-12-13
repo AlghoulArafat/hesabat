@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script><script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+var log = [];
+function step(name, fn) { try { fn(); log.push('OK ' + name); } catch (e) { log.push('FAIL ' + name + ': ' + e.message); } }
+function pickCcy(code) {
+  var b = document.querySelector('#f-cur-btn');
+  if (b) { b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); }
+  var it = Array.prototype.slice.call(document.querySelectorAll('#f-cur-menu .dditem')).filter(function (x) {
+    return x.getAttribute('data-v') === code;
+  })[0];
+  if (it) { it.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); }
+}
+function el(a) { return { getAttribute: function (k) { return a[k] !== undefined ? a[k] : null; } }; }
+function setVal(id, v) { var e = document.getElementById(id); if (!e) { throw new Error('missing #' + id); } e.value = v; }
+
+window.addEventListener('load', function () { setTimeout(function () {
+  var before = K.S.data.parties.length;
+  step('open-party sheet', function () {
+    K.actions['open-party'](el({ 'data-kind': 'customer' }));
+    if (!document.getElementById('f-name')) { throw new Error('no form'); }
+  });
+  step('save-party + navigate', function () {
+    setVal('f-name', 'عميل تجريبي'); setVal('f-phone', '01000000000'); pickCcy('USD');
+    setVal('f-amount', '1250.75'); setVal('f-date', '2026-12-11'); setVal('f-note', 'افتتاحي');
+    K.actions['save-party'](el({ 'data-kind': 'customer' }));
+    if (K.S.data.parties.length !== before + 1) { throw new Error('party not added'); }
+    if (K.S.view !== 'party') { throw new Error('did not navigate to party: ' + K.S.view); }
+    var p = K.party(K.S.partyId);
+    if (K.partyBalance(p) !== 1250.75) { throw new Error('balance ' + K.partyBalance(p)); }
+  });
+  var pid = K.S.partyId;
+  step('add payment', function () {
+    K.actions['open-entry-new'](el({ 'data-pid': pid, 'data-type': 'payment' }));
+    setVal('f-amount', '250.75'); setVal('f-date', '2026-12-11'); setVal('f-note', 'دفعة');
+    K.actions['save-entry'](el({ 'data-pid': pid, 'data-type': 'payment' }));
+    var b = K.partyBalance(K.party(pid));
+    if (b !== 1000) { throw new Error('balance after payment ' + b); }
+    var last = K.S.data.entries[K.S.data.entries.length - 1];
+    if (last.type !== 'payment') { throw new Error('type lost'); }
+  });
+  step('add cash expense', function () {
+    var before = K.S.data.cash.length;
+    K.actions['open-cash-new'](el({ 'data-type': 'expense' }));
+    setVal('f-amount', '99.5'); setVal('f-cur', 'EGP'); setVal('f-date', '2026-12-11'); setVal('f-note', 'بند');
+    K.actions['save-cash'](el({ 'data-type': 'expense' }));
+    if (K.S.data.cash.length !== before + 1) { throw new Error('cash not added'); }
+    if (K.S.data.cash[K.S.data.cash.length - 1].type !== 'expense') { throw new Error('cash type lost'); }
+  });
+  step('toggles', function () {
+    K.actions['toggle-hide'](); if (!K.S.hide) { throw new Error('hide'); }
+    K.actions['toggle-hide']();
+    K.actions['open-sort'](); K.closeSheet(); K.S.sort = 'name'; K.render(); K.S.sort = 'balance'; K.render();
+    K.actions['open-archive']({ getAttribute: function () { return 'debts'; } });
+    K.actions['back-archive']();
+    K.actions['tab'](el({ 'data-v': 'supplier' })); K.actions['tab'](el({ 'data-v': 'customer' }));
+  });
+  step('render all views', function () {
+    ['debts', 'cash', 'settings', 'reports'].forEach(function (v) { K.go(v); });
+    K.go('party', { partyId: pid });
+    var e = K.S.data.entries[K.S.data.entries.length - 1];
+    K.go('entry', { partyId: pid, entryId: e.id });
+    if (document.body.innerHTML.indexOf('balance-card') < 0) { throw new Error('entry view empty'); }
+  });
+  step('entry edit + delete', function () {
+    var e = K.S.data.entries[K.S.data.entries.length - 1];
+    K.actions['open-entry'](el({ 'data-id': e.id }));
+    setVal('f-amount', '300'); K.actions['save-entry'](el({ 'data-pid': pid, 'data-type': 'payment', 'data-id': e.id }));
+    if (K.partyBalance(K.party(pid)) !== 950.75) { throw new Error('edit balance ' + K.partyBalance(K.party(pid))); }
+    K.actions['del-entry'](el({ 'data-id': e.id }));
+    K.actions['del-entry-yes'](el({ 'data-id': e.id }));
+    if (K.partyBalance(K.party(pid)) !== 1250.75) { throw new Error('delete balance'); }
+  });
+  step('call action', function () { K.actions['call'](el({ 'data-phone': '01001234567' })); if (window.__DIAL !== '01001234567') { throw new Error('dial not called'); } });
+  step('store name', function () {
+    K.actions['edit-store'](); setVal('f-store', 'محل تجريبي'); K.actions['save-store']();
+    if (K.storeName() !== 'محل تجريبي') { throw new Error('store not saved'); }
+  });
+  step('pin flow', function () {
+    K.S.locked = true; K.S.pinBuf = ''; K.render();
+    K.pinKey('1'); K.pinKey('2'); K.pinKey('3'); K.pinKey('4');
+    if (K.S.locked) { throw new Error('should unlock'); }
+  });
+  step('restore envelope', function () {
+    var env = JSON.stringify({ app: 'hesabat-personal', v: 2, data: window.SEED });
+    window.Native.takeRestore = function () { return env; };
+    K.onBridge('restore', 'ok');
+    if (K.S.data.parties.length !== window.SEED.parties.length) { throw new Error('restore'); }
+  });
+  step('bad restore rejected', function () {
+    window.Native.takeRestore = function () { return 'x'; };
+    var n = K.S.data.parties.length; K.onBridge('restore', 'ok');
+    if (K.S.data.parties.length !== n) { throw new Error('should reject'); }
+  });
+  step('xlsx + specs', function () {
+    K.actions['xlsx'](); if (!window.__LAST_FILE) { throw new Error('no xlsx'); }
+    ['specTx', 'specBalances', 'specCash'].forEach(function (f) {
+      var sp = K[f](); if (!sp.blocks.length) { throw new Error(f + ' empty'); }
+      if (K.specHtml(sp).indexOf('<table') < 0 && f !== 'specBalances') { throw new Error(f + ' no table'); }
+    });
+    if (!K.specStatement(K.S.data.parties[0].id)) { throw new Error('statement null'); }
+  });
+  step('delete party cascade', function () {
+    var n = K.S.data.parties.length;
+    K.actions['del-party-yes'](el({ 'data-id': pid }));
+    if (K.S.data.parties.length !== n - 1) { throw new Error('not deleted'); }
+    if (K.S.data.entries.some(function (e) { return e.pid === pid; })) { throw new Error('orphans'); }
+  });
+  var pre = document.createElement('pre'); pre.id = 'log'; pre.textContent = log.join('\n');
+  document.body.appendChild(pre);
+}, 200); });
+</script></body></html>

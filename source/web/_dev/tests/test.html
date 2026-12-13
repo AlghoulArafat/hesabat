@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="../../app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>
+var q = {};
+location.search.replace(/^\?/, '').split('&').forEach(function (kv) {
+  if (!kv) { return; }
+  var p = kv.split('=');
+  q[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || '');
+});
+window.__Q = q;
+window.__HESABAT_TEST = {
+  view: q.view || 'debts',
+  tab: q.tab || 'customer',
+  partyId: q.pid || null,
+  entryId: q.eid || null,
+  locked: q.locked === '1',
+  hide: q.hide === '1',
+  archive: q.archive === '1'
+};
+window.addEventListener('load', function () {
+  setTimeout(function () {
+    if (q.ccy) { K.S.ccy = q.ccy; }
+    if (q.arch) { K.S.archKind = q.arch; }
+    if (q.ccy || q.arch) { K.render(); }
+  }, 100);
+});
+if (q.lang) { window.SEED.settings.lang = q.lang; }
+</script>
+<script src="../../xlsx.js"></script>
+<script src="../../core.js"></script>
+<script src="../../views.js"></script>
+<script src="../../actions.js"></script>
+<script src="../../reports.js"></script>
+<script>
+window.addEventListener('load', function () {
+  setTimeout(function () {
+    if (window.__Q.report === 'tx') { K.openReport(K.specTx(), 't.pdf'); }
+    if (window.__Q.report === 'statement') { K.openReport(K.specStatement('p1'), 's.pdf'); }
+    if (window.__Q.report === 'balances') { K.openReport(K.specBalances(), 'b.pdf'); }
+    if (window.__Q.report === 'cash') { K.openReport(K.specCash(), 'c.pdf'); }
+    if (q.q) { K.S.q = q.q; K.render(); }
+    if (q.cq) { K.S.cq = q.cq; K.render(); }
+    if (q.month) { K.S.month = q.month; K.render(); }
+    if (q.select) { K.S.select = true; K.render(); }
+    if (q.ccysheet) { K.actions['open-ccy'](); }
+    if (q.monthsheet) { K.actions['open-month'](); }
+    if (q.partyedit) { K.go('party', { partyId: q.partyedit }); setTimeout(function () { K.actions['open-party']({ getAttribute: function () { return q.partyedit; } }); }, 80); }
+    if (q.closing) { K.S.closingId = q.closing; K.go('closing'); }
+    if (window.__Q.sheet === 'edit') {
+      K.go('entry', { partyId: 'p5', entryId: 'e9' });
+      setTimeout(function () { K.actions['open-entry']({ getAttribute: function () { return 'e9'; } }); }, 60);
+    }
+    if (window.__Q.sheet === 'entry') { K.actions['open-entry-new']({ getAttribute: function (k) { return k === 'data-pid' ? 'p1' : (k === 'data-type' ? 'debt' : null); } }); }
+    if (window.__Q.sheet === 'party') { K.actions['open-party']({ getAttribute: function (k) { return k === 'data-kind' ? 'customer' : null; } }); }
+    if (window.__Q.sheet === 'cash') { K.actions['open-cash-new']({ getAttribute: function (k) { return k === 'data-type' ? 'sale' : null; } }); }
+    if (q.dd) { var ddb = document.getElementById('f-cur-btn'); if (ddb) { ddb.click(); } }
+    if (q.archview) { K.S.archKind = 'cash'; K.go('archive'); }
+    if (q.fsel) { K.S.select = true; K.S.picked = {}; K.render(); }
+    if (q.fdel) { var f = document.querySelector('.folder'); if (f) { f.click(); } K.actions['delete-selected-folders'](); }
+    if (q.sortsheet) { K.actions['open-sort'](); }
+    if (q.cpdf) { var pb = document.querySelector('[data-act=pdf-closing]'); if (pb) { pb.click(); } }
+    setTimeout(function () {
+      var pre = document.createElement('pre'); pre.id = 'dump'; pre.style.display = 'none';
+      pre.textContent = JSON.stringify({ spec: window.__LAST_SPEC || null });
+      document.body.appendChild(pre);
+    }, 300);
+  }, 150);
+});
+</script>
+</body></html>

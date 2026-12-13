@@ -1,0 +1,118 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="../app/assets/xlsx.js"></script><script src="../web/native-web.js"></script>
+<script src="../app/assets/core.js"></script>
+<script src="../app/assets/views.js"></script><script src="../app/assets/actions.js"></script>
+<script src="../app/assets/reports.js"></script>
+<script>
+/* 2.18: every storage name moved to hesabat and the old names are gone for good.
+   There is no migration and no fallback: a file with the old envelope is refused,
+   because the user never had data under the old keys. */
+var log = [];
+var S = window.K.S;
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function toast() { var t = document.getElementById('toast-root'); return t ? t.textContent : ''; }
+function clearToast() { var t = document.getElementById('toast-root'); if (t) { t.innerHTML = ''; } }
+
+function backup218() {
+  return {
+    app: 'hesabat-personal', v: 3, exported: '2026-12-13T02:30:00.000Z',
+    data: {
+      v: 3,
+      settings: { lang: 'ar', cur: 'EGP', store: 'محل ماجد', pinLen: 4 },
+      parties: [
+        { id: 'p1', kind: 'customer', name: 'أحمد محمد السيد', phone: '01001234567', note: '', cur: 'EGP', created: '2026-11-02' },
+        { id: 'p2', kind: 'supplier', name: 'شركة الدلتا', phone: '', note: '', cur: 'USD', created: '2026-11-20' }
+      ],
+      entries: [
+        { id: 'e1', pid: 'p1', type: 'debt', amount: 2500, date: '2026-11-02', note: 'فاتورة', ts: 1 },
+        { id: 'e2', pid: 'p1', type: 'payment', amount: 1000, date: '2026-11-15', note: '', ts: 2 },
+        { id: 'e3', pid: 'p1', type: 'debt', amount: 750.5, date: '2026-12-03', note: '', ts: 3 },
+        { id: 'e4', pid: 'p2', type: 'debt', amount: 900, date: '2026-11-20', note: '', ts: 4 }
+      ],
+      cash: [{ id: 'c1', type: 'sale', amount: 1850, date: '2026-12-09', cur: 'EGP', note: '', ts: 5 }],
+      closings: [{ id: 'cl1', from: '2026-11-01', to: '2026-11-30', closedAt: 1764700000000,
+                   count: 3, cur: 'EGP', in: 3200, out: 640,
+                   byCur: { EGP: { in: 3200, out: 640 }, USD: { in: 700, out: 120 } } }]
+    }
+  };
+}
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    ok('#0 the web adapter is the one under test', !!window.Native && window.Native.isWeb === true);
+    ok('#1 the app version is 2.18', K.APP.version === '2.18');
+
+    localStorage.clear();
+    var file = backup218();
+    window.Native.saveData(JSON.stringify(file.data));
+    S.data = K.load();
+    S.lang = 'ar'; S.view = 'debts'; S.locked = false; S.pinBuf = ''; S.select = false; S.picked = {};
+    K.render();
+
+    /* ---- 1. the envelope ---- */
+    var env = JSON.parse(K.envelope());
+    ok('#1 the backup envelope says hesabat-personal v3 (' + env.app + ' v' + env.v + ')',
+      env.app === 'hesabat-personal' && env.v === 3);
+    ok('#1 and it carries every section', env.data.parties.length === 2 && env.data.entries.length === 4 &&
+      env.data.cash.length === 1 && env.data.closings.length === 1);
+
+    /* ---- 2. every storage name ---- */
+    var keys = Object.keys(localStorage);
+    ok('#2 the data is stored under hesabat.data (' + keys.join(',') + ')', !!localStorage.getItem('hesabat.data'));
+    ok('#2 every key starts with hesabat, nothing else is stored (' + keys.length + ')',
+      keys.length > 0 && keys.every(function (k) { return k.indexOf('hesabat') === 0; }));
+
+    /* a save must write a snapshot under the new name */
+    var before = JSON.parse(window.Native.snaps() || '[]').filter(function (x) { return x.n.indexOf('hesabat-snap-') === 0; });
+    S.data.parties[0].name = 'أحمد محمد السيد 2';
+    K.persist();
+    var snaps = JSON.parse(window.Native.snaps() || '[]').filter(function (x) { return x.n.indexOf('hesabat-snap-') === 0; });
+    ok('#2 a save writes a hesabat-snap-* snapshot (' + before.length + ' -> ' + snaps.length + ')',
+      snaps.length === before.length + 1 && /^hesabat-snap-\d{8}-\d{6}(-\d+)?\.json$/.test(snaps[0].n));
+    ok('#2 the snapshot index key is hesabat.snaps', !!localStorage.getItem('hesabat.snaps'));
+    var snapText = window.Native.readSnap(snaps[0].n);
+    var snapData = null;
+    try { snapData = JSON.parse(snapText); } catch (e) { snapData = null; }
+    ok('#2 the snapshot reads back under its new name', !!snapData && snapData.parties.length === 2);
+
+    /* ---- 3. a 2.18 backup round-trips ---- */
+    clearToast();
+    window.Native.takeRestore = function () { return JSON.stringify(file); };
+    S.data = K.normalize({ v: 3, settings: { lang: 'ar', cur: 'EGP', store: 'متجري' }, parties: [], entries: [], cash: [], closings: [] });
+    K.onBridge('restore', 'ok');
+    ok('#3 the 2.18 file restores (' + toast() + ')', toast().indexOf(K.t('restoreDoneN', { p: 2, e: 4 })) >= 0);
+    ok('#3 parties, entries, cash and closings all arrive',
+      S.data.parties.length === 2 && S.data.entries.length === 4 && S.data.cash.length === 1 && S.data.closings.length === 1);
+    ok('#3 the store name and currency survive', S.data.settings.store === 'محل ماجد' && S.data.settings.cur === 'EGP');
+    var p1 = S.data.parties.filter(function (p) { return p.id === 'p1'; })[0];
+    ok('#3 the balance is still computed the same (2250.5) = ' + K.partyBalance(p1), Math.abs(K.partyBalance(p1) - 2250.5) < 0.001);
+    ok('#3 the closing keeps its byCur breakdown',
+      S.data.closings[0].byCur.USD.in === 700 && S.data.closings[0].byCur.EGP.out === 640);
+
+    /* ---- 4. no migration, no fallback ---- */
+    clearToast();
+    var old = JSON.parse(JSON.stringify(file));
+    old.app = 'some-other-app';
+    window.Native.takeRestore = function () { return JSON.stringify(old); };
+    K.onBridge('restore', 'ok');
+    ok('#4 a file with any other envelope is refused, no fallback (' + toast() + ')',
+      toast() === K.t('restoreFailed'));
+    ok('#4 and the data on screen did not change', S.data.parties.length === 2);
+
+    /* ---- 5. the schema and the file names ---- */
+    var n = K.normalize(file.data);
+    ok('#5 normalize keeps the six schema keys',
+      ['v', 'settings', 'parties', 'entries', 'cash', 'closings'].every(function (k) { return k in n; }));
+    var name = K.fileName('', '.json');
+    ok('#5 the export file name is the Arabic app name (' + name + ')',
+      name.indexOf('سجل الحسابات') === 0 && /\.json$/.test(name));
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message) + ' @ ' + (err && err.stack ? String(err.stack).split('\n')[1] : ''));
+  }
+  var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+  document.body.appendChild(pre);
+}, 400); });
+</script>
+</body></html>

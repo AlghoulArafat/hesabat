@@ -1,0 +1,529 @@
+/* Hesabat Personal - design system */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%}
+body{
+  background:#eef3fb;color:#152238;
+  font-family:"Noto Naskh Arabic","Noto Sans Arabic",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%;overscroll-behavior-y:contain;
+}
+/* 2.11: the page never zooms and never pans sideways - it fits the screen like a native app */
+html,body{overflow-x:hidden;touch-action:manipulation}
+#app,.content,.sheet,.formbody,.list,.nav,.actionbar,.topbar{touch-action:manipulation}
+
+#app{min-height:100%;display:flex;flex-direction:column}
+button{font-family:inherit;font-size:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:16px}
+.svg-ic{display:block;flex:0 0 auto}
+.ic{display:inline-flex;align-items:center;justify-content:center}
+
+/* ---------- top bar ---------- */
+.topbar{
+  position:sticky;top:0;z-index:20;background:#fff;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  display:flex;align-items:center;gap:10px;
+  border-bottom:1px solid #e6eefa;
+}
+.topbar .who{flex:1;min-width:0;display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.topbar .who .txt{min-width:0}
+.topbar h1{font-size:16px;margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#152238}
+.topbar .sub{display:block;font-size:11.5px;color:#6b7f9b;font-weight:400;margin-top:1px}
+.topbar .shop{width:34px;height:34px;border-radius:11px;background:#e8f0fe;color:#1a73e8;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.circle{
+  width:36px;height:36px;border-radius:50%;border:0;background:#e8f0fe;color:#1a73e8;
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto;padding:0;
+}
+.circle.on{background:#1a73e8;color:#fff}
+.circle:active{transform:scale(.95)}
+.circle.ghost{background:#f1f5fb;color:#5b6f8c}
+
+/* ---------- content ---------- */
+.content{flex:1;padding:12px 12px calc(92px + env(safe-area-inset-bottom))}
+.content.nonav{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.content.withbar{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
+
+/* ---------- tabs ---------- */
+.tabs{display:flex;gap:18px;padding:0 4px 2px;background:#fff;box-shadow:0 1px 0 #e6eefa}
+.tabs button{background:none;border:0;padding:10px 2px 9px;font-weight:700;font-size:14.5px;color:#7c8dab;position:relative}
+.tabs button.on{color:#1a73e8}
+.tabs button.on:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:#1a73e8}
+
+/* ---------- totals ---------- */
+.totals{background:#fff;border-radius:16px;padding:12px;display:block;margin-bottom:10px;box-shadow:0 1px 3px rgba(21,34,56,.05)}
+.totals .tot{flex:1;text-align:center;min-width:0}
+.totals .divider{width:1px;background:#e6eefa;margin:2px 6px}
+.totals .lbl{font-size:12px;color:#7c8dab;display:block;margin-bottom:3px;white-space:nowrap}
+.totals .amt{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.3px;display:block}
+.totals .extra{font-size:11px;color:#8fa0bd;margin-top:3px;font-variant-numeric:tabular-nums}
+.green{color:#2e9e4f}
+.red{color:#e5484d}
+.blue{color:#1a73e8}
+.muted{color:#8fa0bd}
+
+/* ---------- pill row ---------- */
+.pills{display:flex;gap:9px;margin-bottom:14px}
+.pills button{
+  flex:1;background:#fff;border:1px solid #dbe7fa;border-radius:24px;padding:10px 8px;
+  font-weight:700;font-size:13.5px;color:#1a73e8;display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.pills button:active{background:#f2f7ff}
+.pills button.on{background:#1a73e8;border-color:#1a73e8;color:#fff}
+
+/* ---------- section head ---------- */
+.sec{display:flex;align-items:center;justify-content:space-between;margin:14px 4px 8px}
+.sec h2{font-size:14px;margin:0;font-weight:800;color:#152238}
+.sec h2 span{color:#8fa0bd;font-weight:700}
+
+/* ---------- toolbar (search) ---------- */
+.toolbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+/* the add button only shows on a phone lying on its side (see the landscape block below) */
+.toolbar .addbtn{display:none}
+.topbar .addtop{display:none}
+.searchbox{
+  flex:1;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e6eefa;
+  border-radius:24px;padding:9px 14px;min-width:0;
+}
+.searchbox input{border:0;outline:0;flex:1;background:transparent;font-size:14.5px;color:#152238;min-width:0}
+.searchbox .ic{color:#8fa0bd}
+
+/* ---------- list ---------- */
+.list{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(21,34,56,.05)}
+.row{display:flex;align-items:center;gap:11px;padding:12px 13px;border-bottom:1px solid #f0f4fb;background:#fff}
+.row:last-child{border-bottom:0}
+.row:active{background:#f7faff}
+.row .main{flex:1;min-width:0}
+.row .nm{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .mt{font-size:11.5px;color:#8fa0bd;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .right{text-align:end;flex:0 0 auto}
+.row .amt{font-weight:800;font-variant-numeric:tabular-nums;font-size:14.5px;white-space:nowrap}
+.row .tag{font-size:10.5px;color:#8fa0bd;margin-top:2px}
+.avatar{
+  width:40px;height:40px;border-radius:50%;background:#e8f0fe;color:#1a73e8;
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;flex:0 0 auto;
+}
+.avatar.sup{background:#fdecea;color:#e5484d}
+.avatar.cash{background:#e9f7ee;color:#2e9e4f}
+.avatar.cashexp{background:#fdecea;color:#e5484d}
+.avatar .svg-ic{width:19px;height:19px}
+.pill-tag{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 8px;border-radius:9px;background:#eef4fb;color:#5b6f8c}
+.pill-tag.g{background:#e9f7ee;color:#2e9e4f}
+.pill-tag.r{background:#fdecea;color:#e5484d}
+
+/* ---------- empty ---------- */
+.empty{text-align:center;padding:30px 18px;color:#8fa0bd;background:#fff;border-radius:16px}
+.empty .big{font-size:30px;margin-bottom:6px;opacity:.5}
+.empty p{margin:0 0 3px;font-size:13.5px}
+.empty .hint{font-size:12px;color:#a7b6cc}
+
+/* ---------- fab pill ---------- */
+.fab{
+  position:fixed;inset-inline-start:16px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:30;
+  background:#1a73e8;color:#fff;border:0;border-radius:26px;padding:12px 18px;
+  display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;
+  box-shadow:0 8px 22px rgba(26,115,232,.35);
+}
+.fab:active{transform:scale(.97)}
+.fab.nonav{bottom:calc(18px + env(safe-area-inset-bottom))}
+/* a screen that has a bottom action bar keeps the fab above it, never on top of it */
+.fab.withbar{bottom:calc(150px + env(safe-area-inset-bottom))}
+
+/* ---------- bottom nav ---------- */
+.nav{
+  position:fixed;left:0;right:0;bottom:0;z-index:25;background:#fff;border-top:1px solid #e6eefa;
+  display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom);
+}
+.nav button{background:none;border:0;padding:9px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;color:#8fa0bd;font-size:11px;font-weight:700}
+.nav button .ic .svg-ic{width:23px;height:23px}
+.nav button.on{color:#1a73e8}
+
+/* ---------- bottom action bar ---------- */
+.actionbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:26;background:#fff;border-top:1px solid #e6eefa;
+  display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+}
+.actionbar button{
+  border:0;border-radius:12px;padding:14px 8px;font-weight:800;font-size:15px;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+}
+.actionbar .pos{background:#d9f2e2;color:#1f7a3d}
+.actionbar .pri{background:#1a73e8;color:#fff}
+.actionbar .neg{background:#fde0e1;color:#c33a3f}
+.actionbar .pos:active{background:#c8ecd5}
+.actionbar .neg:active{background:#fbd1d3}
+
+/* ---------- balance card ---------- */
+.balance-card{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(21,34,56,.05)}
+.balance-card .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.balance-card .lbl{font-size:12.5px;color:#7c8dab}
+.balance-card .big{font-size:27px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px;letter-spacing:-.5px}
+.balance-card .state{font-size:12px;margin-top:5px;display:flex;align-items:center;gap:5px}
+.balance-card .acts{display:flex;gap:8px}
+.balance-card .note{margin-top:11px;padding-top:10px;border-top:1px solid #f0f4fb;font-size:13px;color:#4b5f7d}
+
+/* ---------- circular row actions ---------- */
+.round-acts{display:flex;gap:9px}
+.round-acts button{
+  width:42px;height:42px;border-radius:50%;border:0;background:#e8f0fe;color:#1a73e8;
+  display:flex;align-items:center;justify-content:center;padding:0;
+}
+.round-acts button .svg-ic{width:19px;height:19px}
+.round-acts button:active{background:#d7e6fd}
+
+/* ---------- op rows (party / cash) ---------- */
+.op{display:flex;align-items:flex-start;gap:11px;padding:12px 13px;border-bottom:1px solid #f0f4fb;background:#fff}
+.op:last-child{border-bottom:0}
+.op:active{background:#f7faff}
+.op .mark{width:36px;height:36px;border-radius:50%;background:#e8f0fe;color:#1a73e8;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.op .mark.in{background:#e9f7ee;color:#2e9e4f}
+.op .mark.out{background:#fdecea;color:#e5484d}
+.op .mark .svg-ic{width:18px;height:18px}
+.op .body{flex:1;min-width:0}
+.op .when{font-weight:700;font-size:13.5px;color:#152238}
+.op .bal{font-size:11.5px;color:#8fa0bd;margin-top:1px;font-variant-numeric:tabular-nums}
+.op .nt{font-size:12.5px;color:#4b5f7d;margin-top:3px}
+.op .val{text-align:end;flex:0 0 auto}
+.op .val .a{font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.op .val .t{font-size:10.5px;color:#8fa0bd;margin-top:2px}
+
+/* ---------- day group header ---------- */
+.dayhead{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:#f5f8fe;font-size:12px;font-weight:700;color:#5b6f8c;border-bottom:1px solid #eef3fb}
+.dayhead .tot{font-variant-numeric:tabular-nums}
+
+/* ---------- buttons ---------- */
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  padding:13px 14px;border-radius:12px;border:1px solid #dbe7fa;background:#fff;
+  color:#152238;font-weight:700;font-size:14.5px;margin-bottom:9px;
+}
+.btn:active{background:#f5f9ff}
+.btn.primary{background:#1a73e8;border-color:#1a73e8;color:#fff}
+.btn.primary:active{background:#155fc0}
+.btn.danger{color:#c33a3f;border-color:#f7cdcf;background:#fff}
+.btn.ghost{background:transparent;border-color:transparent;color:#1a73e8}
+.btn .svg-ic{width:17px;height:17px}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.btn-row .btn{margin-bottom:0}
+
+/* ---------- cards / settings ---------- */
+.card{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(21,34,56,.05)}
+.card h3{margin:0 0 10px;font-size:13px;color:#7c8dab;font-weight:700}
+.setrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #f0f4fb}
+.setrow:last-child{border-bottom:0}
+.setrow .ic{width:34px;height:34px;border-radius:10px;background:#e8f0fe;color:#1a73e8;flex:0 0 auto}
+.setrow .ic .svg-ic{width:18px;height:18px}
+.setrow .t{flex:1;min-width:0}
+.setrow .t .n{font-weight:700;font-size:14px}
+.setrow .t .d{font-size:11.5px;color:#8fa0bd;margin-top:1px}
+.setrow .v{font-size:12.5px;color:#5b6f8c;font-weight:700}
+.setrow:active{background:#f7faff}
+.kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f0f4fb;font-size:13.5px}
+.kv:last-child{border-bottom:0}
+.kv .k{color:#5b6f8c}
+.kv .v{font-weight:700;font-variant-numeric:tabular-nums}
+/* six currencies in english need two rows inside the card: wrap, and let every
+   button shrink instead of pushing the last one past the edge */
+.seg{display:flex;flex-wrap:wrap;gap:6px;background:#f1f5fb;border-radius:11px;padding:4px}
+.seg button{flex:1 1 28%;min-width:0;border:0;background:transparent;padding:8px 4px;border-radius:8px;
+  font-weight:700;font-size:12.5px;color:#5b6f8c;white-space:normal;line-height:1.25;overflow-wrap:break-word;
+  display:flex;align-items:center;justify-content:center;min-height:40px}
+.seg button.on{background:#fff;color:#1a73e8;box-shadow:0 1px 3px rgba(21,34,56,.1)}
+
+/* ---------- sheets ---------- */
+.sheet-wrap{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;background:rgba(12,26,48,.42)}
+.sheet{background:#fff;width:100%;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(14px);opacity:.6}to{transform:none;opacity:1}}
+.sheet h2{font-size:16px;margin:0 0 12px;font-weight:800}
+.sheet .grab{width:38px;height:4px;border-radius:2px;background:#e2eaf7;margin:0 auto 12px}
+.field{margin-bottom:11px}
+.field label{display:block;font-size:12.5px;font-weight:700;color:#5b6f8c;margin-bottom:5px}
+.field input,.field select,.field textarea{
+  width:100%;padding:11px 12px;border:1px solid #dbe7fa;border-radius:11px;background:#f8fbff;color:#152238;outline:0;
+}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:#1a73e8;background:#fff}
+.field textarea{min-height:64px;resize:vertical}
+.field .hint{font-size:11.5px;color:#8fa0bd;margin-top:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+
+/* ---------- toast ---------- */
+#toast-root{position:fixed;left:0;right:0;bottom:calc(100px + env(safe-area-inset-bottom));z-index:90;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.toast{background:#152238;color:#fff;padding:10px 16px;border-radius:11px;font-size:13.5px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.22);max-width:86%;animation:up .16s ease-out}
+.toast.err{background:#c33a3f}
+
+/* ---------- lock ---------- */
+.lock{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:#1a73e8}
+.lock .logo{width:66px;height:66px;border-radius:20px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;margin-bottom:14px;color:#fff}
+.lock .logo .svg-ic{width:32px;height:32px}
+.lock h1{color:#fff;font-size:19px;margin:0 0 4px}
+.lock p{color:rgba(255,255,255,.82);font-size:13px;margin:0 0 20px}
+.dots{display:flex;gap:12px;margin-bottom:18px;direction:ltr}
+.dots i{width:13px;height:13px;border-radius:50%;background:rgba(255,255,255,.32);transition:background .12s}
+.dots i.on{background:#fff}
+/* the lock keypad: 3 columns x 4 rows, its own class so the amount keypad's .pad rules never touch it */
+.lockpad{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:12px;direction:ltr;
+  width:min(300px,84vw);margin:0 auto;
+}
+.lockpad button{
+  width:100%;aspect-ratio:1/1;border:0;border-radius:22px;
+  background:rgba(255,255,255,.17);color:#fff;font-size:24px;font-weight:800;
+  display:flex;align-items:center;justify-content:center;
+  -webkit-tap-highlight-color:transparent;
+}
+.lockpad button:active{background:rgba(255,255,255,.34);transform:scale(.97)}
+.lockpad button.blank{background:transparent;pointer-events:none}
+.lockpad .svg-ic{width:26px;height:26px}
+.lock .err{color:#ffe0e0;font-size:13px;min-height:18px;margin-top:14px;text-align:center}
+/* short screens: keep the whole lock screen on one page */
+@media (max-height:720px){
+  .lock{padding:16px}
+  .lock .logo{width:56px;height:56px;margin-bottom:10px}
+  .lock h1{font-size:17px}
+  .lock p{margin-bottom:14px}
+  .dots{margin-bottom:12px}
+  .lockpad{width:min(260px,80vw);gap:10px}
+  .lockpad button{border-radius:19px;font-size:21px}
+}
+@media (max-height:600px){
+  .lockpad{width:min(224px,74vw);gap:8px}
+  .lockpad button{border-radius:16px;font-size:19px}
+}
+
+/* ---------- report preview ---------- */
+.preview{position:fixed;inset:0;z-index:70;background:#eef3fb;display:flex;flex-direction:column}
+.preview .bar{background:#1a73e8;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;display:flex;gap:8px;align-items:center}
+.preview .bar .ttl{flex:1;font-weight:700;font-size:15px}
+.preview .bar button{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:10px;padding:8px 12px;font-weight:700;font-size:13.5px}
+.preview iframe{flex:1;width:100%;border:0;background:#fff}
+
+/* ---------- currency chips ---------- */
+.ccy{display:flex;gap:6px;justify-content:center;margin-bottom:10px;flex-wrap:wrap}
+.ccy button{
+  border:1px solid #dbe7fa;background:#f5f9ff;color:#5b6f8c;border-radius:14px;
+  padding:5px 11px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;
+}
+.ccy button.on{background:#1a73e8;border-color:#1a73e8;color:#fff}
+.totals .totrow{display:flex;align-items:stretch}
+.totals .tot .lbl{font-size:11.5px}
+
+/* ---------- hint box ---------- */
+.hintbox{display:flex;gap:8px;align-items:flex-start;background:#eaf1fe;color:#33507a;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.55;margin-bottom:10px}
+.hintbox .svg-ic{width:16px;height:16px;margin-top:2px;flex:0 0 auto}
+.dayfoot{display:flex;justify-content:space-between;gap:8px;padding:7px 14px;background:#f8fbff;border-bottom:1px solid #eef3fb;font-size:11.5px;color:#5b6f8c;font-weight:700;font-variant-numeric:tabular-nums}
+.archive-list .dayhead{position:sticky;top:0}
+
+/* ---------- report cards ---------- */
+.repcard{display:flex;align-items:center;gap:11px;padding:12px 4px;border-bottom:1px solid #f0f4fb;box-shadow:none;border-radius:0;margin:0;background:transparent}
+.repcard:last-child{border-bottom:0}
+.repcard .repic{width:38px;height:38px;border-radius:11px;background:#e8f0fe;color:#1a73e8;flex:0 0 auto}
+.repcard .t{flex:1;min-width:0}
+.repcard .t .n{font-weight:700;font-size:14px}
+.repcard .t .d{font-size:11.5px;color:#8fa0bd;margin-top:2px}
+.repcard .v{color:#8fa0bd}
+.repcard:active{background:#f7faff}
+
+/* ---------- currency picker + month chip ---------- */
+.ccyrow{display:flex;justify-content:flex-start;margin-bottom:9px}
+.ccypick{display:inline-flex;align-items:center;gap:6px;background:#eef4ff;border:1px solid #dbe7fa;color:#1a73e8;border-radius:20px;padding:6px 10px;font-size:12.5px;font-weight:700}
+.ccypick b{font-weight:800}
+.ccy button{display:inline-flex;align-items:center;gap:6px}
+.ccy button .cs{font-weight:800;opacity:.9}
+.ccy button .cb{font-weight:800;font-variant-numeric:tabular-nums}
+/* white in-app dropdown used by the add/edit forms */
+.dd{position:relative}
+.ddbtn{display:flex;align-items:center;gap:9px;width:100%;background:#fff;border:1px solid #dbe7fa;border-radius:12px;
+  padding:11px 12px;font-size:14px;font-weight:700;color:#0f2747;text-align:right}
+.ddbtn .cs{min-width:34px;height:26px;border-radius:8px;background:#eef4ff;color:#1a73e8;display:flex;align-items:center;
+  justify-content:center;font-weight:800;font-size:12px;padding:0 6px}
+.ddbtn .nm{flex:1;text-align:right}
+.ddbtn:active{background:#f7faff}
+.ddmenu{margin-top:6px;background:#fff;border:1px solid #e6eefc;border-radius:14px;
+  box-shadow:0 12px 28px rgba(15,39,71,.14);padding:6px}
+.ddmenu[hidden]{display:none}
+.dditem{display:flex;align-items:center;gap:10px;width:100%;background:transparent;border:0;
+  padding:10px 11px;border-radius:10px;font-size:14px;color:#0f2747;text-align:right}
+.dditem .cs{width:34px;height:34px;border-radius:9px;background:#eef4ff;color:#1a73e8;display:flex;
+  align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:0 0 auto}
+.dditem .cn{flex:1;text-align:right;font-weight:600}
+.dditem .ck{color:#1a73e8;display:flex}
+.dditem.on{background:#eef4ff}
+.dditem:active{background:#f7faff}
+.chipbtn{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #dbe7fa;color:#5b6f8c;border-radius:20px;padding:9px 11px;font-size:12.5px;font-weight:700;white-space:nowrap;max-width:140px;overflow:hidden}
+.chipbtn span{overflow:hidden;text-overflow:ellipsis}
+.chipbtn.on{background:#1a73e8;border-color:#1a73e8;color:#fff}
+.tinybtn{background:none;border:0;color:#1a73e8;font-size:12px;font-weight:700;padding:4px 2px;white-space:nowrap}
+
+/* ---------- selection ---------- */
+.pick{width:24px;height:24px;border-radius:50%;border:1.6px solid #c9d8ef;display:flex;align-items:center;justify-content:center;color:#fff;flex:0 0 auto}
+.pick.on{background:#1a73e8;border-color:#1a73e8}
+.op.picked{background:#f2f7ff}
+.selbar{grid-template-columns:2fr 1fr}
+.actionbar .ghostb{background:#f1f5fb;color:#5b6f8c;border:0;border-radius:12px;padding:14px 8px;font-weight:800;font-size:15px}
+.actionbar.three{grid-template-columns:repeat(3,1fr)}
+/* three actions in the selection bar: archive, delete, cancel */
+.actionbar.selbar{grid-template-columns:1fr 1fr auto}
+.actionbar.selbar button{font-size:13px;padding:13px 6px;white-space:nowrap}
+.actionbar.selbar .ghostb{padding:13px 14px}
+.actionbar.withnav{bottom:calc(62px + env(safe-area-inset-bottom))}
+.actionbar.three button{font-size:13px;padding:13px 4px}
+
+/* ---------- closing folders ---------- */
+.folder{display:flex;align-items:center;gap:11px;background:#fff;border-radius:16px;padding:12px 14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(21,34,56,.05)}
+.folder:active{background:#f7faff}
+.folder .fico{width:42px;height:42px;border-radius:12px;background:#fff4e5;color:#b45309;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.folder .ftxt{flex:1;min-width:0}
+.folder .fn{font-weight:700;font-size:13.5px}
+.folder .fd{font-size:11.5px;color:#8fa0bd;margin-top:3px;font-variant-numeric:tabular-nums}
+.folder .fv{color:#8fa0bd}
+.folder.picked{background:#f2f7ff}
+.curline{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
+.curline .csym{min-width:26px;color:#5b6f8c;font-weight:800}
+.curblock{margin-top:12px;border-top:1px solid #eef3fb;padding-top:10px}
+.curblock .curlbl{font-size:11.5px;color:#8fa0bd;font-weight:800;margin-bottom:6px}
+/* three boxes per currency: the label sits on its own line, never glued to the number */
+.curblock .tot{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.curblock .lbl{font-size:11px;color:#7c8dab;display:block}
+.curblock .amt{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;display:block;white-space:nowrap}
+
+/* ---------- amount keypad (calculator) ---------- */
+.padwrap{margin:8px 0 6px;direction:ltr}
+.padbar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px;margin-bottom:6px;direction:ltr}
+.padbar .res{font-size:12.5px;color:#8fa0bd;font-weight:700;direction:ltr;text-align:left;flex:1}
+.padbar .res b{color:#1a73e8;font-weight:800}
+.padmem{display:none;align-items:center;justify-content:center;min-width:28px;height:24px;border-radius:9px;
+  background:#e8f0fe;color:#1a73e8;border:1px solid #d7e6fd;font-size:11.5px;font-weight:800;padding:0 6px}
+.padmem.on{display:inline-flex}
+/* LTR on purpose: the key order is the reference image's, in Arabic and English alike.
+   minmax(0,1fr) + min-width:0: a grid item refuses to shrink below its text by default,
+   which is what pushed the last columns off a 320px screen. */
+.pad{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:6px;direction:ltr}
+.pad button{border:1px solid #dbe7fa;background:#fff;color:#0f2747;border-radius:12px;font-size:19px;
+  font-weight:700;min-height:50px;padding:6px 0;min-width:0;display:flex;align-items:center;justify-content:center;
+  line-height:1;font-variant-numeric:tabular-nums}
+.pad button:active{background:#f1f6ff}
+.pad button.fn{background:#e8f0fe;color:#1a73e8;border-color:#d7e6fd}
+.pad button.eq{background:#d7e6fd;color:#0b57d0;border-color:#c7dbfb}
+.pad button.ac,.pad button.mm{font-size:15px}
+.pad .c3{grid-column:span 3}
+.pad .c6{grid-column:span 6}
+#f-amount{text-align:right;font-variant-numeric:tabular-nums;letter-spacing:.2px}
+
+/* ---------- fixed save bar on the amount forms (1.9) ----------
+   the sheet is a column: the form body scrolls, the save bar keeps its own space at the
+   bottom of the screen, so it is always visible and never covers a keypad key. */
+.sheet.hasfoot{padding-bottom:0;overflow:hidden;display:flex;flex-direction:column;height:100vh;max-height:100vh}
+/* the new-account form carries two more fields than the others (name + phone): they pair
+   up two by two, so the whole keypad and the save bar are on screen when the sheet opens */
+.sheet.hasfoot form.partyform .formbody{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-content:start}
+.sheet.hasfoot form.partyform .formbody>.padwrap,
+.sheet.hasfoot form.partyform .formbody>.hint,
+.sheet.hasfoot form.partyform .formbody>.btn-row{grid-column:1 / -1}
+.sheet.hasfoot form.partyform .field{margin-bottom:7px}
+.sheet.hasfoot form.partyform .field label{margin-bottom:3px}
+.sheet.hasfoot form.partyform .field textarea{min-height:48px}
+.sheet.hasfoot form.partyform .pad button{min-height:44px}
+.sheet.hasfoot>form{display:flex;flex-direction:column;flex:1;min-height:0}
+.formbody{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.sheetfoot{
+  flex:none;z-index:6;background:#fff;margin:0 -16px;
+  padding:10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top:1px solid #eaf1fb;box-shadow:0 -10px 16px -12px rgba(12,26,48,.35);
+}
+.sheetfoot{display:flex;align-items:center;gap:8px}
+.sheetfoot .btn{width:auto;margin:0;padding:14px 16px}
+.sheetfoot .btn.primary{flex:1}
+.sheetfoot .footcancel{flex:0 0 auto;padding:14px 18px;background:#f8fbff;border-color:#dbe7fa;color:#1a73e8}
+
+/* ---------- small screens: 320px ---------- */
+@media (max-width:360px){
+  .pad{gap:4px}
+  .pad button{font-size:16px;min-height:38px;padding:3px 0;border-radius:10px}
+  .sheet.hasfoot .field{margin-bottom:7px}
+  .sheet.hasfoot .field label{margin-bottom:3px}
+  .sheet.hasfoot .field input,.sheet.hasfoot .field select,.sheet.hasfoot .field textarea{padding:9px 10px}
+  .sheet.hasfoot .field textarea{min-height:42px}
+  .pad button.ac,.pad button.mm{font-size:13px}
+  .sheet{padding-left:12px;padding-right:12px}
+  .sheetfoot{margin:0 -12px;padding-left:12px;padding-right:12px}
+  .actionbar{padding-left:8px;padding-right:8px;gap:7px}
+  .actionbar button{font-size:13.5px;padding:12px 6px}
+  .ccy button{padding:5px 8px;font-size:11.5px}
+  .toolbar{gap:6px}
+  .chipbtn{max-width:104px;padding:8px 9px;font-size:11.5px}
+}
+
+/* ---------- landscape / short screens ----------
+   the phone is on its side: the sheet uses the whole height, the fields pair up in two
+   columns and the keypad shrinks, so the pad and the save bar are both on screen. */
+@media (orientation:landscape) and (max-height:560px){
+  .content{padding-bottom:calc(190px + env(safe-area-inset-bottom))}
+  /* no room for a floating button beside the list: it moves into the toolbar row, clear
+     of the rows, and the add action keeps its own place in the same row */
+  .fab{display:none}
+  /* 2.16: the add button sits in the top bar as a small round button, not on the search row */
+  .toolbar .addbtn{display:none}
+  .topbar .addtop{display:flex;width:30px;height:30px;background:#1a73e8;color:#fff;flex:0 0 auto}
+  .topbar .addtop .svg-ic{width:17px;height:17px}
+  .sheet{max-height:100vh;border-radius:14px 14px 0 0;padding-top:8px}
+  .sheet.hasfoot{height:100vh}
+  .sheet .grab{display:none}
+  .sheet h2{font-size:14px;margin-bottom:8px}
+  .sheet .field{margin-bottom:7px}
+  .field label{font-size:11.5px;margin-bottom:3px}
+  .field input,.field select,.field textarea{padding:8px 10px;font-size:14px}
+  .field textarea{min-height:40px}
+  /* fields down the first column, the keypad beside them: both are on screen at once */
+  .sheet.hasfoot .formbody{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-content:start}
+  .sheet.hasfoot .formbody>.padwrap{grid-column:2;grid-row:1 / span 9;margin:0;align-self:start}
+  .sheet.hasfoot .formbody>.field,
+  .sheet.hasfoot .formbody>.hint,
+  .sheet.hasfoot .formbody>.btn-row{grid-column:1}
+  .pad{gap:3px}
+  .pad button{min-height:32px;font-size:15px;padding:3px 0}
+  .padbar{min-height:18px;margin-bottom:4px}
+  .padwrap{margin:4px 0 2px}
+  .sheetfoot{padding-top:6px;padding-bottom:6px}
+  .sheetfoot .btn{padding:10px 14px}
+  /* a phone on its side has room for barely 300px of content: the header, the totals and
+     the pills shrink so the first rows of the list are on screen */
+  .topbar{padding-top:6px;padding-bottom:6px}
+  .topbar h1{font-size:14px}
+  .topbar .sub{display:none}
+  .topbar .shop{width:28px;height:28px;border-radius:9px}
+  .tabs button{padding:6px 2px 5px;font-size:13px}
+  .content{padding-top:6px}
+  /* the totals card becomes one strip: chips on one side, the two amounts on the other */
+  .totals{display:flex;align-items:center;gap:10px;padding:6px 8px;margin-bottom:6px}
+  .totals .ccy{margin:0;flex:0 1 auto;flex-wrap:nowrap;overflow:hidden}
+  .totals .totrow{flex:1;justify-content:flex-end;gap:16px}
+  .totals .tot{flex:0 0 auto;display:flex;align-items:baseline;gap:6px;text-align:end}
+  .totals .divider{margin:0}
+  .totals .amt{font-size:14px}
+  .totals .lbl{font-size:10.5px;margin:0;display:inline}
+  .ccy{margin-bottom:6px}
+  .ccy button{padding:4px 9px;font-size:11px}
+  .pills{margin-bottom:6px}
+  .pills button{padding:6px;font-size:12px}
+  .sec{margin:6px 4px 4px}
+  .sec h2{font-size:13px}
+  .toolbar{margin-bottom:5px}
+  .searchbox{padding:5px 10px}
+  .chipbtn{padding:6px 9px;font-size:11.5px}
+  .circle{width:30px;height:30px}
+  .row{padding:9px 12px}
+  .row .avatar{width:34px;height:34px}
+}
+
+/* ---------- 2.12 ---------- */
+/* the search row sticks under the top bar while the entries scroll beneath it */
+.toolbar{
+  position:sticky;top:var(--topbar-h, 57px);z-index:16;
+  background:#eef3fb;margin:0 -12px 10px;padding:6px 12px;
+}
+/* the one-tap clear inside the search box, only while there is text */
+.searchbox .xbtn{
+  border:0;background:#eef3fb;color:#5b6f8c;border-radius:50%;width:22px;height:22px;
+  font-size:16px;line-height:1;display:flex;align-items:center;justify-content:center;
+  flex:0 0 auto;padding:0;font-weight:700;
+}
+.searchbox .xbtn.hide{display:none}
+/* while the keyboard is up the bottom bar and the add button stay behind it */
+body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}

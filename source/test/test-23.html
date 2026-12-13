@@ -1,0 +1,119 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script><script src="../app/assets/local.js"></script>
+<script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 2.5: the Jordanian dinar (3 decimals, its own bucket) and the app's new name */
+var log = [];
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function key(k) { return click(q('.pad [data-k="' + k + '"]')); }
+function keys(l) { l.forEach(function (k) { key(k); }); }
+function setVal(id, v) { var e = document.getElementById(id); if (e) { e.value = v; } return !!e; }
+function pickCcy(code) { click(q('#f-cur-btn')); click(q('#f-cur-menu .dditem[data-v="' + code + '"]')); }
+function save() { return click(q('.sheetfoot button[type=submit]')); }
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    /* ---------- 1. the unit itself ---------- */
+    var jod = K.cur('JOD');
+    ok('JOD is in K.CUR', !!jod);
+    ok('its symbol is د.أ', jod && jod.sym === 'د.أ');
+    ok('it is called الدينار الأردني', jod && jod.ar === 'الدينار الأردني');
+    ok('en: Jordanian Dinar', jod && jod.en === 'Jordanian Dinar');
+    ok('it has three decimals', jod && jod.dec === 3);
+    ok('it is money, not a debts-only unit', !jod.debts && K.curList('cash').indexOf('JOD') >= 0);
+    ok('it prints 3 decimals', K.money(1, 'JOD') === '1.000 د.أ');
+    ok('it rounds to 3 decimals', K.money(1.2345, 'JOD') === '1.235 د.أ');
+    ok('its field placeholder is 0.000', K.amtPh('JOD') === '0.000');
+    ok('it comes before gold in the list', K.curList('debts').indexOf('JOD') < K.curList('debts').indexOf('GOLD'));
+
+    /* ---------- 2. it is offered in the forms ---------- */
+    K.go('debts');
+    click(q('.fab'));
+    click(q('#f-cur-btn'));
+    var codes = qa('#f-cur-menu .dditem').map(function (b) { return b.getAttribute('data-v'); });
+    ok('the account form offers the dinar (' + codes.join(',') + ')', codes.indexOf('JOD') >= 0);
+    pickCcy('JOD');
+    ok('picking it switches the amount field to 3 decimals', q('#f-amount').placeholder === '0.000');
+    setVal('f-name', 'حساب الدينار');
+    keys(['1', '.', '2', '3', '5']);
+    save();
+    var p = K.S.data.parties[K.S.data.parties.length - 1];
+    ok('a dinar account saves 1.235 [cur=' + (p && p.cur) + ' bal=' + (p ? K.partyBalance(p) : 'none') + ']',
+      p && p.cur === 'JOD' && Math.abs(K.partyBalance(p) - 1.235) < 0.0001);
+    ok('the balance keeps the third decimal', K.partyBalance(K.party(p.id)) === 1.235);
+
+    /* ---------- 3. an entry in dinars, with a division ---------- */
+    K.go('party', { partyId: p.id });
+    click(q('.actionbar [data-act=open-entry-new][data-type=debt]'));
+    ok('the dinar entry form asks for 3 decimals', q('#f-amount').placeholder === '0.000');
+    ok('the label names the unit', q('#f-amount').parentNode.querySelector('label').textContent.indexOf('الدينار الأردني') >= 0);
+    keys(['1', '0', '÷', '3']);
+    key('=');
+    ok('10÷3 keeps three decimals in dinars (' + q('#f-amount').value + ')', q('#f-amount').value === '3.333');
+    key('ac');
+    keys(['2', '.', '5']);
+    save();
+    ok('1.235 + 2.500 = 3.735 dinars', Math.abs(K.partyBalance(K.party(p.id)) - 3.735) < 0.0001);
+
+    /* ---------- 4. it never mixes ---------- */
+    var egpBefore = K.kindSplit('customer').EGP;
+    var jodSplit = K.kindSplit('customer').JOD;
+    ok('the dinar sits in its own bucket', !!jodSplit && Math.abs((jodSplit.pos - jodSplit.neg) - 3.735) < 0.0001);
+    ok('the EGP bucket is untouched by the dinar',
+      !egpBefore || Math.abs((egpBefore.pos - egpBefore.neg) - (K.kindSplit('customer').EGP.pos - K.kindSplit('customer').EGP.neg)) < 0.0001);
+    K.go('debts');
+    var chip = q('.ccy button[data-v="JOD"]');
+    ok('the debts chips list the dinar with 3 decimals', !!chip && chip.textContent.indexOf('3.735') >= 0);
+
+    /* ---------- 5. cash book + reports + excel ---------- */
+    K.go('cash');
+    click(qa('[data-act=open-cash-new]')[0]);
+    click(q('#f-cur-btn'));
+    var cashCodes = qa('#f-cur-menu .dditem').map(function (b) { return b.getAttribute('data-v'); });
+    ok('the cash form offers the dinar too', cashCodes.indexOf('JOD') >= 0);
+    click(q('#f-cur-menu .dditem[data-v="JOD"]'));
+    keys(['1', '2', '.', '5']);
+    save();
+    var last = K.S.data.cash[K.S.data.cash.length - 1];
+    ok('a dinar cash entry saves 12.500', last && last.cur === 'JOD' && Number(last.amount) === 12.5);
+    var spec = K.specBalances();
+    ok('the balances report prints the dinar with 3 decimals',
+      JSON.stringify(spec).indexOf('3.735') >= 0 && JSON.stringify(spec).indexOf('الدينار الأردني') >= 0);
+    var cashSpec = K.specCash();
+    ok('the cash report has a dinar box', JSON.stringify(cashSpec).indexOf('JOD') >= 0);
+    var captured = null;
+    var realBuild = window.KXlsx.build;
+    window.KXlsx.build = function (sheets) { captured = sheets; return realBuild(sheets); };
+    K.actions['xlsx']();
+    window.KXlsx.build = realBuild;
+    ok('the excel export carries the dinar rows',
+      !!captured && captured[1].rows.some(function (r) { return r.indexOf('الدينار الأردني') >= 0; }));
+
+    /* ---------- 6. the app's new name ---------- */
+    ok('the app name is سجل الحسابات', K.t('appName') === 'سجل الحسابات');
+    K.go('settings');
+    ok('the about card shows the new name', q('#app').textContent.indexOf('سجل الحسابات') >= 0);
+    ok('the old name is gone from the UI', q('#app').textContent.indexOf('كناش شخصي') < 0);
+    ok('the developer is still عرفات الغول', q('#app').textContent.indexOf('عرفات الغول') >= 0);
+    ok('the version is 2.18', K.APP.version === '2.18' && q('#app').textContent.indexOf('2.18') >= 0);
+    K.S.lang = 'en'; K.render();
+    ok('en: the app name is Account Ledger', K.t('appName') === 'Account Ledger');
+
+    var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+    document.body.appendChild(pre);
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message));
+    var pre2 = document.createElement('pre'); pre2.id = 'out'; pre2.textContent = log.join('\n');
+    document.body.appendChild(pre2);
+  }
+}, 250); });
+</script>
+</body></html>

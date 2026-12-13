@@ -1,0 +1,106 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { locked: true };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script>
+<script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 2.3: the lock keypad is a real 3x4 phone keypad, the dots follow it, the PIN flow is untouched */
+var log = [];
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function key(k) { return click(q('.lockpad [data-k="' + k + '"]')); }
+function keys(l) { l.forEach(function (k) { key(k); }); }
+function filled() { return qa('.dots i.on').length; }
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    /* ---------- 1. the keypad is a 3 x 4 grid ---------- */
+    ok('the lock screen is showing', !!q('.lock') && !!q('.lockpad'));
+    var pad = q('.lockpad');
+    var btns = qa('.lockpad button');
+    ok('the keypad holds 12 keys', btns.length === 12);
+    var cs = getComputedStyle(pad);
+    ok('it is a grid', cs.display === 'grid');
+    ok('it has exactly 3 columns', cs.gridTemplateColumns.split(' ').filter(Boolean).length === 3);
+    ok('the keys are in phone order 1..9, blank, 0, backspace',
+      btns.map(function (b) { return b.getAttribute('data-k') || 'blank'; }).join(',') ===
+      '1,2,3,4,5,6,7,8,9,blank,0,\u232B');
+    ok('the amount keypad class is not reused here', !q('.lock .pad'));
+
+    /* ---------- 2. it is big and reachable on a phone ---------- */
+    var r0 = btns[0].getBoundingClientRect();
+    var r4 = btns[4].getBoundingClientRect();
+    var r8 = btns[8].getBoundingClientRect();
+    var r10 = btns[10].getBoundingClientRect();
+    ok('keys are finger sized (' + Math.round(r0.width) + 'px)', r0.width >= 60 && r0.height >= 60);
+    ok('all keys are the same size',
+      qa('.lockpad button:not(.blank)').every(function (b) {
+        var r = b.getBoundingClientRect();
+        return Math.abs(r.width - r0.width) < 1.5 && Math.abs(r.height - r0.height) < 1.5;
+      }));
+    ok('the grid really wraps into rows',
+      r4.top - r0.top > 10 && r8.top - r4.top > 10);
+    ok('1, 2 and 3 sit on one row', btns[0].getBoundingClientRect().top === btns[2].getBoundingClientRect().top);
+    ok('0 sits on the last row with backspace', Math.abs(r10.top - r8.top) > 10 &&
+      Math.abs(r10.top - btns[11].getBoundingClientRect().top) < 1.5);
+    ok('nothing spills off the screen',
+      pad.getBoundingClientRect().left >= 0 &&
+      pad.getBoundingClientRect().right <= window.innerWidth + 0.5);
+    ok('the pad is centred', Math.abs((pad.getBoundingClientRect().left + pad.getBoundingClientRect().right) / 2 -
+      window.innerWidth / 2) < 3);
+    ok('the buttons are rounded, not thin slivers', parseFloat(getComputedStyle(btns[0]).borderRadius) >= 14);
+
+    /* ---------- 3. the dots follow the digits ---------- */
+    ok('four dots are shown before typing', qa('.dots i').length === 4 && filled() === 0);
+    key('1');
+    ok('one dot fills after 1', filled() === 1);
+    key('2');
+    ok('two dots after 12', filled() === 2);
+    key('\u232B');
+    ok('backspace empties a dot', filled() === 1);
+    key('\u232B');
+    ok('backspace again leaves none', filled() === 0);
+    ok('backspace never goes below zero', K.S.pinBuf === '');
+    key('9'); key('8'); key('7');
+    ok('three digits, three dots', filled() === 3);
+
+    /* ---------- 4. the PIN flow is unchanged ---------- */
+    window.Native.verifyPin = function (p) { window.__TRIED = p; return '1'; };
+    key('6');
+    ok('the right 4-digit PIN unlocks', K.S.locked === false && window.__TRIED === '9876');
+    ok('the app renders the book after unlocking', !!q('#app') && q('.lock') === null);
+
+    /* wrong PIN still reports the same error */
+    K.S.locked = true; K.S.pinBuf = ''; K.S.pinError = ''; K.render();
+    window.Native.verifyPin = function () { return '0'; };
+    keys(['1', '1', '1', '1']);
+    ok('a wrong PIN does not unlock', K.S.locked === true);
+    /* a PIN set before 2.7 does not know its own length, so the code is only refused
+       when it is complete (8 digits) or after the short pause tested in test-25 */
+    keys(['1', '1', '1', '1']);
+    ok('the wrong-PIN message is the same one', K.S.pinError === K.t('pinWrong') &&
+      (q('.lock .err') || {}).textContent === K.t('pinWrong'));
+    ok('the buffer resets after the error', K.S.pinBuf === '');
+
+    /* ---------- 5. english ---------- */
+    K.S.lang = 'en'; K.S.locked = true; K.S.pinBuf = ''; K.S.pinError = ''; K.render();
+    ok('en: the keypad still has 12 keys', qa('.lockpad button').length === 12);
+    ok('en: it is still a 3-column grid',
+      getComputedStyle(q('.lockpad')).gridTemplateColumns.split(' ').filter(Boolean).length === 3);
+    ok('en: the hint is in English', (q('.lock h1') || {}).textContent === 'App is locked');
+
+    var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+    document.body.appendChild(pre);
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message));
+    var pre2 = document.createElement('pre'); pre2.id = 'out'; pre2.textContent = log.join('\n');
+    document.body.appendChild(pre2);
+  }
+}, 250); });
+</script>
+</body></html>

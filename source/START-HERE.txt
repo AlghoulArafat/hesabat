@@ -1,0 +1,78 @@
+سجل الحسابات — حزمة التسليم الكاملة
+الإصدار 2.18 · versionCode 29 · com.ghoul.hesabat
+====================================================================
+
+اقرأ الملف ده الأول، وبعدين افتح docs/سجل الحسابات - دليل التطبيق.docx
+(دليل كامل بالعربي، 10 صفحات، وفيه فهرس بالصفحات).
+
+الاسم: التطبيق اسمه «سجل الحسابات» للمستخدم، والاسم التقني hesabat في كل حاجة:
+اسم الحزمة com.ghoul.hesabat، وملفات البيانات hesabat-data.json و hesabat-snap-*.json،
+ومفاتيح الويب hesabat.data و hesabat.pin، وظرف النسخة الاحتياطية hesabat-personal،
+ومفاتيح الكاش hesabat-web-* و hesabat-flat-*. مفيش أي أثر للاسم القديم في التطبيق ولا
+في ملفاته، ومفيش قراءة لأي مفتاح قديم (المستخدم معندوش بيانات قديمة).
+الاستثناء الوحيد هو شهادة التوقيع نفسها: الـDN بتاعها فيه الاسم القديم لأنه مينفعش يتغيّر
+من غير مفتاح جديد، وده بيظهر في apksigner بس.
+
+قبل ما تبدأ: فك الحزمة في مسار إنجليزي من غير مسافات (مثال: ~/hesabat-2.18
+أو C:\dev\hesabat-2.18). أدوات البناء (javac و d8) بتفشل لو المسار فيه حروف
+عربي أو مسافات — ده قيد في الأدوات نفسها مش في التطبيق.
+
+1) الملفات اللي في الجذر
+   START-HERE.txt   الملف ده
+   README.md        نظرة سريعة على المشروع وملفاته
+   BUILD.md         البناء خطوة بخطوة: JDK، SDK، التوقيع، إصدار AAB
+   MANIFEST.txt     كل ملف وإيه اللي بيعمله
+
+2) الفولدرات
+   app/      كود أندرويد (Java + WebView). المصادر في app/src/com/ghoul/hesabat/
+             والأصول المشتركة في app/assets/
+   web/      طبقة الويب (index.html، native-web.js، sw.js، الأيقونات، manifest)
+             + build-web.sh و build-flat.py. كل المسارات نسبية فبتشتغل من أي مجلد،
+             ومنها https://alghoularafat.github.io/hesabat/
+   test/     26 صفحة اختبار (test-35 بتقفل عقد أسماء التخزين) — 820 فحص
+   build/    build.sh (بناء وتوقيع الـAPK) و mkicons.py و check-icons.py
+   signing/  hesabat-release.jks + SIGNING.txt
+             كلمة السر في SIGNING.txt بس (اتغيّرت في 2.18). متتحطش في أي مستند أو رسالة.
+   release/  الـAPK المبني والموقّع: hesabat-2.18.apk
+             (ده اسم ملف البناء؛ اللي بيظهر على الموبايل «سجل الحسابات»)
+   dist/     نسخة الويب الجاهزة للنشر (الناتج من build-web.sh)
+   docs/     سجل الحسابات - دليل التطبيق.docx (+ نسخة PDF للمعاينة)
+   design/   أصول التصميم (اللوجو والأيقونات)
+
+3) تبني الـAPK (مفيش Gradle خالص)
+   محتاج: JDK 17 + Android SDK (platform 34 و build-tools 34)
+
+     export JAVA_HOME=/path/to/jdk-17
+     export ANDROID_HOME=/path/to/android-sdk
+     ./build/build.sh
+
+   الناتج: build/hesabat-<version>.apk موقّع بنفس المفتاح (alias hesabat).
+   قبل أي نشر: زوّد android:versionCode و android:versionName في
+   app/AndroidManifest.xml، و K.APP.version في app/assets/core.js.
+   ممنوع تعمل مفتاح جديد: أي مفتاح تاني مش هيركب فوق النسخة اللي على الأجهزة.
+
+4) تبني الويب ونشره
+     bash web/build-web.sh        # يجمع dist/
+     python3 web/build-flat.py    # نسخة ملف واحد للنشر على GitHub Pages
+
+   dist/ بيتنشر زي ما هو على GitHub Pages في مجلد hesabat (static، مفيش سيرفر).
+   المسارات كلها نسبية: manifest فيه start_url وscope وid كلهم "./"،
+   وservice worker بيتسجل بـ scope "./"، فالتطبيق بيشتغل من الجذر أو من /hesabat/ زي بعض.
+
+5) الاختبارات
+   افتح test/test-13.html … test/test-35.html، وكمان test/test-fixes.html
+   و test/test-logic.html في Chrome (بيشتغل أوفلاين، بيحمّل كود التطبيق الحقيقي).
+   المجموع الحالي: 820 فحص، كلهم أخضر.
+   وزوّد test/audit.html (لازم يطبع ALL_OK) و python3 build/check-icons.py (122 فحص).
+
+6) اللي محتاج حساب أو أداة من برّه
+   - Google Play: حساب مطوّر (25 دولار مرة واحدة) + AAB موقّع. الباب 6 في الدليل.
+   - App Store: مفيش نسخة iOS أصلاً. محتاج حساب Apple (99 دولار/سنة) + Mac أو
+     خدمة سحابة، وغالباً أبل هترفض نسخة ويب ملفوفة (Guideline 4.2). الباب 7.
+   - المفتاح: موجود جوه الحزمة في signing/. احتفظ بيه — لو ضاع مفيش استرجاع.
+
+7) تحقق سريع من الحزمة
+     unzip -t "سجل الحسابات - حزمة التسليم 2.18.zip"
+     (بعد الفك) ./build/build.sh   → لازم يطلع versionCode 29 / versionName 2.18
+     apksigner verify --print-certs release/hesabat-2.18.apk
+       → SHA-256 لازم يطابق اللي في signing/SIGNING.txt

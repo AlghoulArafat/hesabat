@@ -1,0 +1,95 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'cash' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script>
+<script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 2.4: the pad keeps the reference order left-to-right inside an RTL Arabic page */
+var log = [];
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function key(k) { return click(q('.pad [data-k="' + k + '"]')); }
+function left(k) { return q('.pad [data-k="' + k + '"]').getBoundingClientRect().left; }
+function topOf(k) { return q('.pad [data-k="' + k + '"]').getBoundingClientRect().top; }
+function domOrder() { return qa('.pad button').map(function (b) { return b.getAttribute('data-k'); }); }
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    K.go('cash');
+    click(qa('[data-act=open-cash-new]')[1]);
+
+    /* ---------- 1. the page is still Arabic and RTL ---------- */
+    ok('the page itself stays RTL', getComputedStyle(document.body).direction === 'rtl');
+    ok('the form labels are still RTL', getComputedStyle(q('.sheet h2')).direction === 'rtl');
+    ok('the amount field is LTR', q('#f-amount').getAttribute('dir') === 'ltr');
+
+    /* ---------- 2. the pad is forced LTR ---------- */
+    ok('the pad container is LTR', getComputedStyle(q('.pad')).direction === 'ltr');
+    ok('the pad wrapper is LTR', getComputedStyle(q('.padwrap')).direction === 'ltr');
+    ok('the result bar is LTR', getComputedStyle(q('.padbar')).direction === 'ltr');
+
+    /* ---------- 3. DOM order is the reference order ---------- */
+    ok('the DOM order is AC, M+, M-, backspace, then 7..9',
+      domOrder().slice(0, 8).join(',') === 'ac,m+,m-,bs,7,8,9,\u00F7');
+    ok('the DOM order ends with 0, ., =, +',
+      domOrder().slice(-4).join(',') === '0,.,=,+');
+
+    /* ---------- 4. on screen, left to right ---------- */
+    ok('AC is the leftmost key of row 1', left('ac') < left('m+') && left('m+') < left('m-') && left('m-') < left('bs'));
+    ok('AC is on the far left of the whole pad',
+      left('ac') <= Math.min.apply(null, domOrder().map(left)) + 0.5);
+    ok('backspace is the rightmost key of row 1', left('bs') >= Math.max(left('ac'), left('m+'), left('m-'), left('bs')) - 0.5);
+    ok('row 2 runs 7, 8, 9, ÷, % from the left',
+      left('7') < left('8') && left('8') < left('9') && left('9') < left('\u00F7') && left('\u00F7') < left('%'));
+    ok('row 3 runs 4, 5, 6, × from the left',
+      left('4') < left('5') && left('5') < left('6') && left('6') < left('\u00D7'));
+    ok('row 4 runs 1, 2, 3, − from the left',
+      left('1') < left('2') && left('2') < left('3') && left('3') < left('\u2212'));
+    ok('row 5 runs 0, ., =, + from the left',
+      left('0') < left('.') && left('.') < left('=') && left('=') < left('+'));
+    ok('the rows really are rows',
+      Math.abs(topOf('ac') - topOf('bs')) < 1.5 && Math.abs(topOf('7') - topOf('%')) < 1.5 &&
+      Math.abs(topOf('0') - topOf('+')) < 1.5 && topOf('7') > topOf('ac'));
+
+    /* ---------- 5. ÷ and % are half width, the rest equal ---------- */
+    var w7 = q('.pad [data-k="7"]').getBoundingClientRect().width;
+    var wDiv = q('.pad [data-k="\u00F7"]').getBoundingClientRect().width;
+    var wPct = q('.pad [data-k="%"]').getBoundingClientRect().width;
+    ok('÷ and % are narrow (' + Math.round(wDiv) + '/' + Math.round(wPct) + ' vs ' + Math.round(w7) + ')',
+      wDiv < w7 * 0.75 && wPct < w7 * 0.75);
+    ok('AC, M+, M- and backspace share the row evenly',
+      Math.abs(q('.pad [data-k="ac"]').getBoundingClientRect().width - w7) < 1.5 &&
+      Math.abs(q('.pad [data-k="bs"]').getBoundingClientRect().width - w7) < 1.5);
+
+    /* ---------- 6. it still works ---------- */
+    key('ac');
+    ['1', '0', '\u00F7', '2'].forEach(key);
+    ok('10÷2 still reads 10÷2 in the field', q('#f-amount').value === '10\u00F72');
+    key('=');
+    ok('= still gives 5', q('#f-amount').value === '5');
+
+    /* ---------- 7. English keeps the same order ---------- */
+    K.S.lang = 'en'; K.render(); K.go('cash');
+    click(qa('[data-act=open-cash-new]')[1]);
+    ok('en: the page is LTR', getComputedStyle(document.body).direction === 'ltr');
+    ok('en: the pad is LTR too', getComputedStyle(q('.pad')).direction === 'ltr');
+    ok('en: AC is still the leftmost of row 1', left('ac') < left('m+') && left('m-') < left('bs'));
+    ok('en: 7, 8, 9 still run left to right', left('7') < left('8') && left('8') < left('9'));
+    ok('en: 0, ., =, + still run left to right', left('0') < left('.') && left('.') < left('=') && left('=') < left('+'));
+    ok('en: the DOM order is unchanged', domOrder().slice(0, 4).join(',') === 'ac,m+,m-,bs');
+
+    var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+    document.body.appendChild(pre);
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message));
+    var pre2 = document.createElement('pre'); pre2.id = 'out'; pre2.textContent = log.join('\n');
+    document.body.appendChild(pre2);
+  }
+}, 250); });
+</script>
+</body></html>

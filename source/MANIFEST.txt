@@ -1,0 +1,53 @@
+سجل الحسابات — حزمة التسليم 2.18 — contents
+
+built: 2026-12-13T02:26:00Z
+apk sha256: 2a2c24dc77620a010cd0b8ef0485a2aa359478526830808f7044f3f2f281e389
+apk md5:    b152c274a974dfb6f9cd727bc23377a2
+version:    versionCode 29 / versionName 2.18
+package:    com.ghoul.hesabat
+signing:    same key as 1.2 ... 2.17 (SHA-256 ee187da6130f02471d0bf8c5466283a4f6182e13e8fe14a244ed08199fa6d366)
+            keystore renamed to signing/hesabat-release.jks, alias "hesabat", new random
+            password in SIGNING.txt; the certificate itself is untouched
+
+changed in 2.18 (the old name is gone from every storage name; no migration, no fallback):
+
+  app/src/com/ghoul/hesabat/MainActivity.java   hesabat-data.json, hesabat-data.prev.json,
+                                                hesabat-snap-<stamp>.json, hesabat-incoming.json,
+                                                hesabat-data.tmp, SharedPreferences "hesabat"
+  web/native-web.js                             hesabat.data, hesabat.data.prev, hesabat.snap.*,
+                                                hesabat.snaps, hesabat.pin, hesabat.hide.at,
+                                                hesabat.prev.at, hesabat.recovered, hesabat.idb,
+                                                IndexedDB "hesabat"
+  app/assets/actions.js                         backup envelope {app: "hesabat-personal", v: 3};
+                                                restore accepts that marker or a bare data object
+  web/sw.js, web/build-flat.py                  caches hesabat-web-2.18-1 / hesabat-flat-2.18-1
+  web/manifest.webmanifest, build-flat.py       "id": "./" added next to start_url/scope "./"
+  build/build.sh, signing/                      keystore + alias renamed, password rotated
+  test/test-35.html                             rewritten: 18 checks on the new storage contract,
+                                                including that a file with the old envelope is refused
+  test/test-23, test-24                         version assertions read 2.18
+  app/assets/core.js                            K.APP.version 2.18
+  app/AndroidManifest.xml                       versionCode 29, versionName 2.18
+  docs/                                         the Arabic guide, rebuilt for 2.18
+
+one deliberate leftover: the signing certificate's own distinguished name (CN=... Personal) still
+carries the old word. A certificate cannot be re-issued without a new key, and a new key cannot
+install over the copy on the phone. It shows only in `apksigner verify --print-certs`.
+
+web paths: everything is relative (manifest start_url/scope/id "./", icons relative, service worker
+registered with scope "./", cache list relative), so the same dist/ works at
+https://alghoularafat.github.io/hesabat/ and at any other sub-path. Verified by serving dist under
+/hesabat/ locally: index, manifest, sw and icons all 200 and the SW scope resolved to /hesabat/.
+
+tests: 820 checks across 26 pages, 0 failed; test/audit.html prints ALL_OK; check-icons 122/0.
+
+what is where:
+  app/        AndroidManifest.xml, src/ (MainActivity, PdfReport), assets/ (the whole UI), res/
+  web/        the PWA layer + build-web.sh + build-flat.py
+  dist/       the built web app (what GitHub Pages serves)
+  test/       the headless-Chrome suite, the audit page and the render harnesses
+  build/      build.sh, mkicons.py, check-icons.py
+  signing/    hesabat-release.jks + SIGNING.txt (the password lives there only) + the two pass files
+  release/    hesabat-2.18.apk (and 2.17 for reference)
+  docs/       BUILD.md (long notes + history) and the Arabic guide (.docx + PDF preview)
+  design/     logo-1024.png

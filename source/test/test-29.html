@@ -1,0 +1,202 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script><script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script>
+<script src="../app/assets/local.js"></script>
+<script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 2.11: the naming pass and the JOD fix.
+   - دفتر الحسابات / حسابات رئيسية / حسابات فرعية, and one pair of words for the money
+     direction everywhere: وارد (in, green) / صادر (out, red) for the accounts, the rows,
+     the cards, the statement, the reports and the PDF.
+   - تحصيل الديون is gone: no button, no action, no string, no state.
+   - a JOD account with an opening balance keeps JOD even when the WebView restores the
+     hidden currency input from its HTML value. */
+var log = [];
+var S = window.K.S;
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function setVal(id, v) { var e = document.getElementById(id); if (e) { e.value = v; } return !!e; }
+function pick(code) {
+  click(q('#f-cur-btn'));
+  var b = qa('#f-cur-menu .dditem').filter(function (x) { return x.getAttribute('data-v') === code; })[0];
+  click(b);
+}
+function last() { return S.data.parties[S.data.parties.length - 1]; }
+
+var DATA = {
+  v: 3, settings: { lang: 'ar', cur: 'EGP', store: 'متجري' },
+  parties: [
+    { id: 'c1', kind: 'customer', name: 'حساب رئيسي موجب', cur: 'EGP', created: '2026-12-01' },
+    { id: 'c2', kind: 'customer', name: 'حساب رئيسي سالب', cur: 'EGP', created: '2026-12-01' },
+    { id: 's1', kind: 'supplier', name: 'حساب فرعي موجب', cur: 'EGP', created: '2026-12-01' },
+    { id: 's2', kind: 'supplier', name: 'حساب فرعي سالب', cur: 'EGP', created: '2026-12-01' }
+  ],
+  entries: [
+    { id: 'e1', pid: 'c1', type: 'debt', amount: 1000, date: '2026-12-01', note: '', ts: 1 },
+    { id: 'e2', pid: 'c2', type: 'payment', amount: 400, date: '2026-12-02', note: '', ts: 2 },
+    { id: 'e3', pid: 's1', type: 'debt', amount: 900, date: '2026-12-03', note: '', ts: 3 },
+    { id: 'e4', pid: 's2', type: 'payment', amount: 300, date: '2026-12-04', note: '', ts: 4 }
+  ],
+  cash: [{ id: 'k1', type: 'sale', amount: 500, date: '2026-12-05', cur: 'EGP', note: 'بيع', ts: 5 }],
+  closings: []
+};
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    S.data = K.normalize(DATA);
+    S.lang = 'ar'; S.view = 'debts'; S.tab = 'customer'; S.month = 'all'; S.ccy = 'EGP';
+    S.q = ''; S.select = false; S.picked = {}; S.locked = false; S.histDepth = 0;
+    K.render();
+
+    /* ================= 1. the words ================= */
+    ok('#1 the book is دفتر الحسابات', K.t('debtsBook') === 'دفتر الحسابات' &&
+      q('.topbar .sub').textContent.indexOf('دفتر الحسابات') >= 0);
+    ok('#1 the tabs are حسابات رئيسية / حسابات فرعية',
+      qa('.tabs button')[0].textContent === 'حسابات رئيسية' && qa('.tabs button')[1].textContent === 'حسابات فرعية');
+    ok('#1 the section counters use the same words',
+      q('.sec h2').textContent.indexOf('حسابات رئيسية') >= 0);
+    ok('#1 وارد / صادر replaced ليا / عليا',
+      K.t('mine') === 'وارد' && K.t('onMe') === 'صادر');
+    ok('#1 وارد / صادر replaced أخذت / أعطيت too',
+      K.t('took') === 'وارد' && K.t('gave') === 'صادر');
+    ok('#1 the entry sheet titles follow', K.t('takeAmount') === 'مبلغ وارد' && K.t('giveAmount') === 'مبلغ صادر');
+    var old = ['تحصيل الديون', '· ليا', 'عليا', 'أخذت', 'أعطيت', 'دفتر الديون', 'العملاء', 'الموردين'];
+    var html = document.getElementById('app').textContent;
+    ok('#1 no old label is left on the home screen', old.every(function (w) { return html.indexOf(w) < 0; }));
+
+    /* ================= 2. تحصيل الديون is gone ================= */
+    ok('#2 no collect button in the debts screen', !q('[data-act=toggle-collect]') && html.indexOf('تحصيل') < 0);
+    ok('#2 the action is gone', typeof K.actions['toggle-collect'] === 'undefined');
+    ok('#2 no state field left', !('collect' in S));
+    ok('#2 no translation key left', K.T.ar.collectDebts === undefined && K.T.en.collectDebts === undefined);
+    S.tab = 'supplier'; K.render();
+    ok('#2 the suppliers tab has no collect button either',
+      !q('[data-act=toggle-collect]') && document.getElementById('app').textContent.indexOf('تحصيل') < 0);
+    var src = [].slice.call(document.querySelectorAll('script')).length; /* keeps the runner happy */
+    ok('#2 the pills row still holds the archive button', !!q('.pills [data-act=open-archive]') && src > 0);
+
+    /* ================= 3. the strip reads the direction on both tabs ================= */
+    var supAmts = qa('.totals .tot .amt');
+    var supLbls = qa('.totals .tot .lbl');
+    var ss = K.kindSplit('supplier')[K.ccyActive()] || { pos: 0, neg: 0 };
+    ok('#3 suppliers: وارد is the positive side, green',
+      supLbls[0].textContent === 'وارد' && supAmts[0].classList.contains('green') && supAmts[0].textContent === K.money(ss.pos, 'EGP'));
+    ok('#3 suppliers: صادر is the negative side, red',
+      supLbls[1].textContent === 'صادر' && supAmts[1].classList.contains('red') && supAmts[1].textContent === K.money(ss.neg, 'EGP'));
+    S.tab = 'customer'; K.render();
+    var cuAmts = qa('.totals .tot .amt');
+    var cuLbls = qa('.totals .tot .lbl');
+    var sc = K.kindSplit('customer')[K.ccyActive()] || { pos: 0, neg: 0 };
+    ok('#3 customers: same mapping (وارد positive green, صادر negative red)',
+      cuLbls[0].textContent === 'وارد' && cuAmts[0].classList.contains('green') && cuAmts[0].textContent === K.money(sc.pos, 'EGP') &&
+      cuLbls[1].textContent === 'صادر' && cuAmts[1].classList.contains('red') && cuAmts[1].textContent === K.money(sc.neg, 'EGP'));
+
+    /* ================= 4. cards and rows ================= */
+    K.go('party', { partyId: 's1' });
+    /* 2.12: the header is the balance and the amount only */
+    ok('#4 a positive sub account reads الرصيد in green',
+      q('.balance-card .lbl').textContent === K.t('balance') && q('.balance-card .big').classList.contains('green'));
+    K.go('party', { partyId: 's2' });
+    ok('#4 a negative sub account reads الرصيد in red',
+      q('.balance-card .lbl').textContent === K.t('balance') && q('.balance-card .big').classList.contains('red'));
+    K.go('party', { partyId: 'c1' });
+    ok('#4 a positive main account reads الرصيد in green',
+      q('.balance-card .lbl').textContent === K.t('balance') && q('.balance-card .big').classList.contains('green'));
+    K.go('party', { partyId: 'c2' });
+    ok('#4 a negative main account reads الرصيد in red',
+      q('.balance-card .lbl').textContent === K.t('balance') && q('.balance-card .big').classList.contains('red'));
+    K.go('debts');
+    var tags = qa('#list-body .row').map(function (r) { return r.querySelector('.tag').textContent; });
+    ok('#4 the list rows carry وارد / صادر (' + tags.join(',') + ')',
+      tags.length === 2 && tags.indexOf('وارد') >= 0 && tags.indexOf('صادر') >= 0);
+
+    /* ================= 5. the entry form ================= */
+    K.go('party', { partyId: 'c1' });
+    var inBtn = q('.actionbar [data-act=open-entry-new][data-type=debt]');
+    var outBtn = q('.actionbar [data-act=open-entry-new][data-type=payment]');
+    ok('#5 the two buttons read وارد and صادر',
+      inBtn.textContent.indexOf('وارد') >= 0 && outBtn.textContent.indexOf('صادر') >= 0);
+    click(inBtn);
+    ok('#5 the in sheet is titled مبلغ وارد', q('.sheet h2').textContent.indexOf('مبلغ وارد') >= 0);
+    setVal('f-amount', '25'); click(q('.sheet form button[type=submit]'));
+    var row = q('#app .list .op');
+    ok('#5 the new row is green and labelled وارد',
+      row.querySelector('.a').classList.contains('green') && row.textContent.indexOf('وارد') >= 0);
+    click(q('.actionbar [data-act=open-entry-new][data-type=payment]'));
+    ok('#5 the out sheet is titled مبلغ صادر', q('.sheet h2').textContent.indexOf('مبلغ صادر') >= 0);
+    setVal('f-amount', '10'); click(q('.sheet form button[type=submit]'));
+    row = q('#app .list .op');
+    ok('#5 the out row is red and labelled صادر',
+      row.querySelector('.a').classList.contains('red') && row.textContent.indexOf('صادر') >= 0);
+
+    /* ================= 6. statement, reports and the PDF ================= */
+    var st = K.specStatement('s1');
+    var boxes = [];
+    st.blocks.forEach(function (b) { if (b.type === 'boxes') { boxes = boxes.concat(b.items); } });
+    ok('#6 the statement boxes read وارد / صادر',
+      boxes.some(function (b) { return b.label.indexOf('وارد') >= 0; }) &&
+      boxes.some(function (b) { return b.label.indexOf('صادر') >= 0; }));
+    var pdf = K.specHtml(st);
+    ok('#6 the PDF html carries the new words', pdf.indexOf('وارد') >= 0 && pdf.indexOf('صادر') >= 0);
+    /* "عمليات" contains "ليا", so the old label is checked in the form it is printed in */
+    ok('#6 and none of the old ones',
+      ['أخذت', 'أعطيت', 'عليا', 'تحصيل', '· ليا'].every(function (w) { return pdf.indexOf(w) < 0; }));
+    var bal = K.specBalances();
+    var balTxt = JSON.stringify(bal);
+    ok('#6 the balances report uses the new words',
+      balTxt.indexOf('وارد') >= 0 && balTxt.indexOf('صادر') >= 0 &&
+      balTxt.indexOf('أخذت') < 0 && balTxt.indexOf('عليا') < 0);
+    ok('#6 the balances report names the two kinds', balTxt.indexOf('حسابات رئيسية') >= 0 && balTxt.indexOf('حسابات فرعية') >= 0);
+    var tx = JSON.stringify(K.specTx());
+    ok('#6 the transactions report too', tx.indexOf('أخذت') < 0 && tx.indexOf('عليا') < 0 && tx.indexOf('وارد') >= 0);
+
+    /* ================= 7. English ================= */
+    S.lang = 'en'; S.view = 'debts'; S.tab = 'customer'; K.render();
+    ok('#7 EN: Accounts book / Main accounts / Sub accounts',
+      K.t('debtsBook') === 'Accounts book' && K.t('customers') === 'Main accounts' && K.t('suppliers') === 'Sub accounts');
+    ok('#7 EN: In / Out for both pairs',
+      K.t('mine') === 'In' && K.t('onMe') === 'Out' && K.t('took') === 'In' && K.t('gave') === 'Out');
+    ok('#7 EN: the screen shows them',
+      q('.tabs').textContent.indexOf('Main accounts') >= 0 && q('.totals').textContent.indexOf('In') >= 0);
+    S.lang = 'ar'; K.render();
+
+    /* ================= 8. the JOD account keeps JOD ================= */
+    S.data.parties.push({ id: 'jodx', kind: 'customer', name: 'حساب دينار', cur: 'EGP', created: '2026-12-01' });
+    S.view = 'debts'; S.tab = 'customer'; K.render();
+    click(q('.fab'));
+    pick('JOD');
+    setVal('f-name', 'حساب دينار جديد');
+    ['1', '0', '0', '0'].forEach(function (k) { click(q('.pad button[data-k="' + k + '"]')); });
+    ok('#8 the form holds JOD before saving', document.getElementById('f-cur').value === 'JOD' &&
+      q('#f-cur-btn').textContent.indexOf('الدينار') >= 0);
+    /* the WebView can restore the hidden input from its HTML value attribute: simulate it */
+    document.getElementById('f-cur').value = 'EGP';
+    click(q('.sheet form button[type=submit]'));
+    ok('#8 the new account is JOD even after the hidden input was reset (' + last().cur + ')', last().cur === 'JOD');
+    ok('#8 its opening balance is there', S.data.entries.some(function (e) { return e.pid === last().id && Number(e.amount) === 1000; }));
+    ok('#8 the card shows the dinar', q('.balance-card .big').textContent.indexOf('د.أ') >= 0 &&
+      q('.topbar .sub').textContent.indexOf('الدينار') >= 0);
+    var reloaded = K.load();
+    ok('#8 and it survives a reload', reloaded.parties.filter(function (p) { return p.id === last().id; })[0].cur === 'JOD');
+    /* the cash form uses the same guard */
+    K.go('cash');
+    click(q('[data-act=open-cash-new][data-type=sale]'));
+    pick('JOD');
+    document.getElementById('f-cur').value = 'EGP';
+    setVal('f-amount', '7');
+    click(q('.sheet form button[type=submit]'));
+    ok('#8 the cash form keeps the picked currency too (' + S.data.cash[S.data.cash.length - 1].cur + ')',
+      S.data.cash[S.data.cash.length - 1].cur === 'JOD');
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message) + ' @ ' + (err && err.stack ? String(err.stack).split('\n')[1] : ''));
+  }
+  var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+  document.body.appendChild(pre);
+}, 300); });
+</script>
+</body></html>

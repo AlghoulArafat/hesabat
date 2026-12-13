@@ -1,0 +1,193 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script><script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 1.9 field order + sticky save bar:
+   currency > amount > note > date > keypad, and a save bar pinned to the bottom of the sheet. */
+var log = [];
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function note(n) { log.push('NOTE ' + n); }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function key(k) { return click(q('.pad [data-k="' + k + '"]')); }
+function keys(list) { list.forEach(function (k) { key(k); }); }
+function setVal(id, v) { var e = document.getElementById(id); if (e) { e.value = v; } return !!e; }
+function bottom() { var s = q('.formbody'); s.scrollTop = 99999; }
+
+/* the order of the blocks that matter, read straight from the DOM */
+function seq(form) {
+  var out = [];
+  Array.prototype.forEach.call(form.querySelectorAll('*'), function (el) {
+    var id = el.id;
+    if (id === 'f-cur-btn') { out.push('currency'); }
+    else if (id === 'f-amount') { out.push('amount'); }
+    else if (id === 'f-note') { out.push('note'); }
+    else if (id === 'f-date') { out.push('date'); }
+    else if (el.classList && el.classList.contains('padwrap')) { out.push('pad'); }
+    else if (el.classList && el.classList.contains('sheetfoot')) { out.push('savebar'); }
+  });
+  return out.join('>');
+}
+function barPinned(tag) {
+  var f = q('.sheetfoot').getBoundingClientRect();
+  var sh = q('.sheet').getBoundingClientRect();
+  var btn = q('.sheetfoot button[type=submit]').getBoundingClientRect();
+  ok(tag + ': the save bar is pinned to the bottom of the sheet (' + Math.round(f.bottom) + ' vs ' + Math.round(sh.bottom) + ')',
+    Math.abs(f.bottom - sh.bottom) <= 12 && f.top > sh.top);
+  ok(tag + ': cancel and save share the bar (' + Math.round(btn.width) + ' of ' + Math.round(f.width) + ')',
+    !!q('.sheetfoot [data-act=sheet-bg]') && btn.width >= f.width * 0.6 && btn.width > sh.width * 0.55);
+}
+function padClearOfBar(tag) {
+  bottom();
+  var f = q('.sheetfoot').getBoundingClientRect();
+  var covered = qa('.pad button').filter(function (b) {
+    var r = b.getBoundingClientRect();
+    return r.bottom > f.top + 1 && r.top < f.bottom;
+  });
+  ok(tag + ': the save bar covers no keypad key', covered.length === 0);
+  var pr = q('.pad').getBoundingClientRect();
+  var sh = q('.sheet').getBoundingClientRect();
+  ok(tag + ': the whole keypad is visible above the bar', pr.bottom <= f.top + 1 && pr.top >= sh.top - 1);
+}
+function barLast(tag) {
+  var form = q('.sheet form');
+  var body = q('.formbody');
+  ok(tag + ': the save bar is outside the scrolling area and the keypad is the last thing in it',
+    !!form && form.lastElementChild.classList.contains('sheetfoot') &&
+    !!body && body.lastElementChild.classList.contains('padwrap'));
+}
+function focusedAmount(tag) {
+  ok(tag + ': the amount field is focused with the cursor in it', document.activeElement === q('#f-amount'));
+}
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    note('viewport ' + window.innerWidth + 'x' + window.innerHeight);
+
+    /* ---------- 1. cash expense (مصروف) ---------- */
+    K.go('cash');
+    click(qa('[data-act=open-cash-new]')[1]);
+    ok('expense: order is currency > amount > note > date > keypad > save bar',
+      seq(q('.sheet form')) === 'currency>amount>note>date>pad>savebar');
+    var amt = q('#f-amount');
+    ok('expense: the amount field cannot raise the system keyboard',
+      !!amt && amt.readOnly === true && amt.getAttribute('inputmode') === 'none');
+    var probe = q('.sheet');
+    probe.style.height = '776px'; probe.style.maxHeight = '776px';
+    var pbody = q('.formbody');
+    note('by design the form body scrolls on a 390x844 phone: needs ' + pbody.scrollHeight + 'px, has ' + pbody.clientHeight + 'px (the save bar keeps its own space)');
+    probe.style.height = ''; probe.style.maxHeight = '';
+    barPinned('expense');
+    padClearOfBar('expense');
+    barLast('expense');
+    focusedAmount('expense');
+
+    /* the pad still does the arithmetic after the move */
+    keys(['1', '2', '+', '3']);
+    ok('expense: 12+3 still evaluates in the field', q('#f-amount').value === '12+3' && q('#pad-res').textContent.indexOf('15') >= 0);
+    key('=');
+    ok('expense: = puts 15 in the field', q('#f-amount').value === '15');
+
+    /* saving keeps the note and the date that now sit between amount and keypad */
+    setVal('f-note', 'قهوة');
+    var cashBefore = K.S.data.cash.length;
+    click(q('.sheetfoot button[type=submit]'));
+    var savedCash = K.S.data.cash[K.S.data.cash.length - 1];
+    ok('expense: the bar saves amount 15 with its note and date',
+      K.S.data.cash.length === cashBefore + 1 && savedCash && Number(savedCash.amount) === 15 &&
+      savedCash.note === 'قهوة' && savedCash.date === K.today());
+
+    /* ---------- 2. cash income (دخل) ---------- */
+    click(qa('[data-act=open-cash-new]')[0]);
+    ok('income: order is currency > amount > note > date > keypad > save bar',
+      seq(q('.sheet form')) === 'currency>amount>note>date>pad>savebar');
+    barPinned('income');
+    padClearOfBar('income');
+    barLast('income');
+    focusedAmount('income');
+    K.closeSheet();
+
+    /* ---------- 3. debt entry: took (أخذت) ---------- */
+    K.go('debts');
+    click(qa('#list-body .row')[0]);
+    click(q('.actionbar [data-act=open-entry-new][data-type=debt]'));
+    ok('took: order is amount > note > date > keypad > save bar',
+      seq(q('.sheet form')) === 'amount>note>date>pad>savebar');
+    barPinned('took');
+    padClearOfBar('took');
+    barLast('took');
+    focusedAmount('took');
+    keys(['2', '5', '\u00D7', '4']);
+    key('=');
+    setVal('f-note', 'سلفة');
+    var pid = K.S.partyId;
+    var bal0 = K.partyBalance(K.party(pid));
+    var entries0 = K.S.data.entries.length;
+    click(q('.sheetfoot button[type=submit]'));
+    var lastEntry = K.S.data.entries[K.S.data.entries.length - 1];
+    ok('took: 25×4 = 100 saved with its note, balance raised',
+      K.S.data.entries.length === entries0 + 1 && lastEntry && Number(lastEntry.amount) === 100 &&
+      lastEntry.note === 'سلفة' && Math.abs(K.partyBalance(K.party(pid)) - (bal0 + 100)) < 0.01);
+
+    /* ---------- 4. debt entry: gave (أعطيت) ---------- */
+    click(q('.actionbar [data-act=open-entry-new][data-type=payment]'));
+    ok('gave: order is amount > note > date > keypad > save bar',
+      seq(q('.sheet form')) === 'amount>note>date>pad>savebar');
+    barPinned('gave');
+    padClearOfBar('gave');
+    barLast('gave');
+    focusedAmount('gave');
+    K.closeSheet();
+
+    /* ---------- 5. new account opening balance ---------- */
+    K.go('debts');
+    click(q('.fab'));
+    ok('new account: order is currency > amount > note > date > keypad > save bar',
+      seq(q('.sheet form')) === 'currency>amount>note>date>pad>savebar');
+    barPinned('new account');
+    padClearOfBar('new account');
+    barLast('new account');
+    focusedAmount('new account');
+    setVal('f-name', 'حساب الترتيب');
+    setVal('f-note', 'افتتاحي');
+    keys(['2', '0', '0']);
+    click(q('.sheetfoot button[type=submit]'));
+    var np = K.S.data.parties[K.S.data.parties.length - 1];
+    ok('new account: opening 200 saved with its note',
+      np && np.name === 'حساب الترتيب' && np.note === 'افتتاحي' && Math.abs(K.partyBalance(np) - 200) < 0.01);
+
+    /* ---------- 6. editing an existing entry keeps the bar ---------- */
+    K.go('cash');
+    var firstCash = q('[data-act=open-cash]');
+    click(firstCash);
+    ok('edit entry: order is currency > amount > note > date > keypad > save bar',
+      seq(q('.sheet form')) === 'currency>amount>note>date>pad>savebar');
+    barPinned('edit entry');
+    ok('edit entry: archive and delete stay reachable above the keypad',
+      !!q('.sheet form .btn-row [data-act=archive-cash]') && !!q('.sheet form .btn-row [data-act=del-cash]'));
+    padClearOfBar('edit entry');
+    K.closeSheet();
+
+    /* ---------- 7. english ---------- */
+    K.S.lang = 'en'; K.render(); K.go('cash');
+    click(qa('[data-act=open-cash-new]')[1]);
+    ok('en: the same order holds', seq(q('.sheet form')) === 'currency>amount>note>date>pad>savebar');
+    ok('en: the bar says Save', (q('.sheetfoot button[type=submit]').textContent || '').trim() === 'Save');
+    barPinned('en expense');
+    K.closeSheet();
+
+    var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+    document.body.appendChild(pre);
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message));
+    var pre2 = document.createElement('pre'); pre2.id = 'out'; pre2.textContent = log.join('\n');
+    document.body.appendChild(pre2);
+  }
+}, 250); });
+</script>
+</body></html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><link rel="stylesheet" href="../../app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../../xlsx.js"></script><script src="../../core.js"></script><script src="../../views.js"></script>
+<script src="../../actions.js"></script><script src="../../reports.js"></script>
+<script>
+var log = [];
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function setVal(id, v) { var e = document.getElementById(id); if (e) { e.value = v; } return !!e; }
+
+window.addEventListener('load', function () { setTimeout(function () {
+  click(qa('#list-body .row')[2]);
+  var opRow = qa('.op')[0];
+  var entryId = opRow ? opRow.getAttribute('data-id') : null;
+  click(opRow);
+  ok('row opens entry detail', K.S.view === 'entry' && K.S.entryId === entryId);
+  ok('detail shows edit button', !!q('.actionbar [data-act=open-entry]'));
+  click(q('.actionbar [data-act=open-entry]'));
+  var form = q('.sheet form');
+  ok('edit sheet opens with entry id', !!form && form.getAttribute('data-id') === entryId);
+  var before = K.S.data.entries.length;
+  setVal('f-amount', '٣٢١.٥');
+  click(q('.sheet form button[type=submit]'));
+  var e = K.entry(entryId);
+  ok('arabic digits parsed (321.5, got ' + (e ? e.amount : 'x') + ')', !!e && Number(e.amount) === 321.5);
+  ok('edited, not duplicated', K.S.data.entries.length === before);
+  ok('back on party view after edit', K.S.view === 'party');
+
+  K.go('reports');
+  ok('reports screen has 3 report cards + statement + excel', qa('.repcard').length === 3 && !!q('#stmt-party'));
+  click(qa('.repcard')[0]);
+  var f1 = q('#report-frame') ? q('#report-frame').getAttribute('srcdoc') : '';
+  ok('tx report contains tx title only', f1.indexOf('سجل المعاملات') >= 0 && f1.indexOf('دفتر النقدية') < 0);
+  click(q('[data-act=report-close]'));
+  click(qa('.repcard')[2]);
+  var f2 = q('#report-frame') ? q('#report-frame').getAttribute('srcdoc') : '';
+  ok('cash report contains cash title only', f2.indexOf('دفتر النقدية') >= 0 && f2.indexOf('سجل المعاملات') < 0);
+  ok('one preview only', qa('.preview').length === 1 && qa('#report-frame').length === 1);
+  click(q('[data-act=report-close]'));
+  click(qa('.repcard')[1]);
+  var f3 = q('#report-frame') ? q('#report-frame').getAttribute('srcdoc') : '';
+  ok('balances report separate', f3.indexOf('الأرصدة') >= 0);
+  click(q('[data-act=report-close]'));
+
+  K.go('cash');
+  var egpBefore = K.cashTotals().EGP.in;
+  click(qa('[data-act=open-cash-new]')[0]);
+  setVal('f-amount', '500'); setVal('f-cur', 'USD'); setVal('f-date', K.today());
+  click(q('.sheet form button[type=submit]'));
+  var t = K.cashTotals();
+  ok('EGP total unchanged by USD entry (' + t.EGP.in + ')', Math.abs(t.EGP.in - egpBefore) < 0.01);
+  ok('USD total separate (' + t.USD.in + ')', Math.abs(t.USD.in - 1100) < 0.01);
+  ok('currency chips shown inline', qa('.ccy [data-act=set-ccy]').length >= 2 && !q('[data-act=open-ccy]'));
+  ok('cash screen shows EGP income only', document.getElementById('app').textContent.indexOf('4,346.00') >= 0);
+  click(qa('.ccy [data-act=set-ccy]')[1]);
+  ok('switching chip shows USD totals', document.getElementById('app').textContent.indexOf('1,100.00') >= 0);
+  ok('USD view hides EGP income', document.getElementById('app').textContent.indexOf('4,346.00') < 0);
+  click(qa('.ccy [data-act=set-ccy]')[0]);
+  K.go('debts');
+  var txt = document.getElementById('app').textContent;
+  ok('debt screen shows the currency chips', qa('.ccy [data-act=set-ccy]').length >= 2 && !q('[data-act=open-ccy]'));
+  ok('debt list rows show their own currency symbol', txt.indexOf('$') >= 0);
+
+  K.go('debts');
+  var archBtn = qa('[data-act=open-archive]')[0];
+  ok('debt book has archive entry point', !!archBtn);
+  click(archBtn);
+  ok('archive opens from debt book', K.S.view === 'archive' && K.S.archKind === 'debts');
+  ok('archive renders', !!q('.content'));
+  ok('archive opens with tabs', qa('[data-act=archive-tab]').length === 2);
+  ok('archive shows its archived content', qa('.archive-list .op').length >= 1 || qa('.folder').length >= 1);
+  click(qa('[data-act=archive-tab]')[1]);
+  ok('archive switches to cash tab', K.S.archKind === 'cash');
+  K.go('cash');
+  click(qa('[data-act=open-archive]')[0]);
+  ok('archive opens from cash book on cash tab', K.S.view === 'archive' && K.S.archKind === 'cash');
+
+  K.go('party', { partyId: 'p1' });
+  click(q('.round-acts [data-act=open-party]'));
+  setVal('f-cur', 'USD');
+  click(q('.sheet form button[type=submit]'));
+  ok('party currency locked after entries', K.party('p1').cur === 'EGP');
+
+  K.go('party', { partyId: 'p1' });
+  var n0 = K.S.data.entries.length;
+  click(qa('.actionbar [data-act=open-entry-new]')[0]);
+  setVal('f-amount', '50');
+  click(q('.sheet form button[type=submit]'));
+  ok('single entry on submit click', K.S.data.entries.length === n0 + 1);
+
+  var pre = document.createElement('pre'); pre.id = 'log'; pre.textContent = log.join('\n');
+  document.body.appendChild(pre);
+}, 250); });
+</script></body></html>

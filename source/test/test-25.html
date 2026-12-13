@@ -1,0 +1,317 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script>
+<script src="../app/assets/local.js"></script>
+<script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 2.7: the 25 defects from the QA report, one check group each */
+var log = [];
+var S = window.K.S;
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function keys(l) { l.forEach(function (k) { click(q('.lockpad [data-k="' + k + '"]')); }); }
+function iso(d) { var m = d.getMonth() + 1, x = d.getDate(); return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (x < 10 ? '0' + x : x); }
+function futureDate() { var d = new Date(); d.setDate(d.getDate() + 30); return iso(d); }
+function rowsOf(spec) {
+  var out = [];
+  (spec.blocks || []).forEach(function (b) { if (b.type === 'table') { b.rows.forEach(function (r) { out.push(r); }); } });
+  return out;
+}
+function colsOf(spec) {
+  var out = [];
+  (spec.blocks || []).forEach(function (b) { if (b.type === 'table') { out.push(b.cols.map(function (c) { return c.title; })); } });
+  return out;
+}
+
+var FUT = futureDate();
+var DATA = {
+  v: 3, settings: { lang: 'ar', cur: 'EGP', store: 'متجري' },
+  parties: [
+    { id: 'c1', kind: 'customer', name: 'أحمد محمد', cur: 'EGP', created: '2026-11-01' },
+    { id: 'c2', kind: 'customer', name: 'خالد يوسف', cur: 'EGP', created: '2026-11-02' },
+    { id: 's1', kind: 'supplier', name: 'شركة النور', cur: 'USD', created: '2026-11-03' },
+    { id: 'g1', kind: 'customer', name: 'ذهب تجريبي', cur: 'GOLD', created: '2026-11-04' },
+    { id: 'g2', kind: 'customer', name: 'ذهب مؤرشف', cur: 'GOLD', archived: true, created: '2026-11-05' }
+  ],
+  entries: [
+    { id: 'e1', pid: 'c1', type: 'debt', amount: 1250, date: '2026-11-05', ts: 1 },
+    { id: 'e2', pid: 'c1', type: 'debt', amount: 500, date: '2026-11-20', ts: 2 },
+    { id: 'e3', pid: 'c1', type: 'payment', amount: 200, date: '2026-12-02', ts: 3 },
+    { id: 'e4', pid: 'c2', type: 'debt', amount: 300, date: '2026-12-03', ts: 4 },
+    { id: 'e5', pid: 'c2', type: 'debt', amount: 111, date: FUT, ts: 5 },
+    { id: 'e6', pid: 'g1', type: 'debt', amount: 10.25, date: '2026-12-04', ts: 6 },
+    { id: 'e7', pid: 'g2', type: 'debt', amount: 5, date: '2026-12-05', ts: 7 },
+    { id: 'e8', pid: 's1', type: 'debt', amount: 100, date: '2026-12-04', ts: 8 }
+  ],
+  cash: [
+    { id: 'k1', type: 'sale', amount: 500, date: '2026-11-10', cur: 'EGP', note: 'بيع', ts: 10, closingId: 'cl1' },
+    { id: 'k2', type: 'expense', amount: 200, date: '2026-12-01', cur: 'EGP', note: 'كهربا', ts: 11 },
+    { id: 'k3', type: 'sale', amount: 100, date: '2026-12-02', cur: 'USD', note: 'دولار', ts: 12 },
+    { id: 'k4', type: 'sale', amount: 300, date: '2026-12-03', cur: 'EGP', note: 'مؤرشف', archived: true, ts: 13 }
+  ],
+  closings: [{ id: 'cl1', from: '2026-11-01', to: '2026-11-30', closedAt: 9, count: 1, cur: 'EGP',
+    in: 500, out: 0, byCur: { EGP: { in: 500, out: 0 } } }]
+};
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    S.data = K.normalize(DATA);
+    S.lang = 'ar'; S.view = 'debts'; S.tab = 'customer'; S.month = 'all';
+    S.q = ''; S.cq = ''; S.select = false; S.picked = {}; S.locked = false;
+    K.render();
+
+    /* ================= 1. an archived movement is out of the balance ================= */
+    var totalBefore = q('.totals .tot .amt').textContent;
+    ok('#1 before archiving: ليا shows the whole balance (' + totalBefore + ')',
+      totalBefore === K.money(1961, 'EGP'));
+    K.entry('e2').archived = true;
+    K.go('party', { partyId: 'c1' });
+    var card = q('.balance-card .big').textContent;
+    var firstRow = q('#app .op .bal').textContent;
+    ok('#1 the card and the first row show the same balance (' + card + ')', card === K.money(1050, 'EGP'));
+    ok('#1 the first row agrees with the card', firstRow.indexOf(K.money(1050, 'EGP')) >= 0);
+    K.go('debts');
+    var totalAfter = q('.totals .tot .amt').textContent;
+    ok('#1 the header total leaves the archived movement out (' + totalAfter + ')',
+      totalAfter === K.money(1461, 'EGP') && totalAfter !== K.money(1961, 'EGP'));
+
+    /* ================= 2. reports: archived out, gold once, cash like the screen ==== */
+    S.data.parties[2].archived = true;   /* شركة النور */
+    var spec = K.specBalances();
+    var rows = rowsOf(spec);
+    ok('#2 an archived account is out of the balances report',
+      !rows.some(function (r) { return r[0] === 'شركة النور'; }));
+    ok('#2 the archived gold account is out too',
+      !rows.some(function (r) { return r[0] === 'ذهب مؤرشف'; }));
+    ok('#2 the gold account is listed exactly once',
+      rows.filter(function (r) { return r[0] === 'ذهب تجريبي'; }).length === 1);
+    var boxes = [];
+    spec.blocks.forEach(function (b) { if (b.type === 'boxes') { boxes = boxes.concat(b.items); } });
+    var egpIn = boxes.filter(function (i) { return i.label.indexOf('EGP') >= 0 && i.label.indexOf(K.t('income')) >= 0; })[0];
+    var egpOut = boxes.filter(function (i) { return i.label.indexOf('EGP') >= 0 && i.label.indexOf(K.t('expense')) >= 0; })[0];
+    /* the closed 500 and the archived 300 are out: only the live 200 expense is left */
+    ok('#2 the cash section leaves closed and archived movements out (income ' + (egpIn && egpIn.value) + ')',
+      !!egpIn && egpIn.value === K.num(0, 'EGP') && egpIn.value !== K.num(800, 'EGP'));
+    ok('#2 it still counts the live movement (expense ' + (egpOut && egpOut.value) + ')',
+      !!egpOut && egpOut.value === K.num(200, 'EGP'));
+    /* the PDF columns say what they hold */
+    var bcols = colsOf(spec)[0];
+    /* 2.12: every row carries the account type, so the columns moved one to the right */
+    ok('#2 the balance column is named الرصيد, the type has its own column and the status too',
+      bcols[2] === K.t('accountType') && bcols[4] === K.t('balance') && bcols[5] === K.t('state'));
+    var custRow = rows.filter(function (r) { return r[0] === 'أحمد محمد'; })[0];
+    ok('#2 the balance cell is a number, not ليا/عليا', !!custRow && /\d/.test(custRow[4]) && custRow[5] === K.t('mine'));
+
+    /* ================= 3. the month filter moves the debts totals ================= */
+    S.month = '2026-11'; K.go('debts');
+    var mTot = q('.totals .tot .amt').textContent;
+    ok('#3 the month filter changes the total (' + mTot + ')', mTot === K.money(1250, 'EGP'));
+    ok('#3 the list keeps only the accounts of that month', qa('#list-body .row').length === 1);
+    ok('#3 the screen says which period the numbers are for',
+      q('#app').textContent.indexOf(K.t('periodLabel')) >= 0);
+    var chipOn = q('[data-act=open-month]').classList.contains('on');
+    ok('#3 the month chip is on', chipOn);
+    S.month = 'all'; K.render();
+
+    /* ================= 4. the browser back button stays inside the app ============= */
+    K.go('party', { partyId: 'c1' });
+    ok('#4 opening a screen adds a history entry', window.history.state && window.history.state.v === 'party');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: { v: 'debts', tab: 'customer' } }));
+    ok('#4 back returns to the debts book', S.view === 'debts' && !!q('#list-body'));
+    window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+    ok('#4 a back with no state still lands on the debts book', S.view === 'debts');
+
+    /* ================= 5. a future date shows as its own date ====================== */
+    var whenFut = K.when(FUT, Date.now());
+    ok('#5 a future date is not called today (' + whenFut + ')',
+      whenFut.indexOf(K.t('today')) < 0 && whenFut.indexOf(FUT.split('-')[0]) >= 0);
+    ok('#5 it reads as day + month + year', whenFut === K.fullDate(FUT));
+    ok('#5 "since" also keeps the real date', K.since(FUT).indexOf(K.t('today')) < 0);
+
+    /* ================= 6. counters match the rows on screen ======================== */
+    S.q = 'خالد'; K.render();
+    var secTxt = q('.sec h2').textContent;
+    ok('#6 the customers counter follows the search (' + secTxt.replace(/\s+/g, ' ') + ')',
+      secTxt.indexOf('(1)') >= 0 && qa('#list-body .row').length === 1);
+    S.q = ''; S.month = '2026-12'; K.render();
+    ok('#6 the counter follows the month filter',
+      q('.sec h2').textContent.indexOf('(' + qa('#list-body .row').length + ')') >= 0);
+    S.month = 'all'; S.ccy = 'EGP'; K.go('cash');
+    var cashCount = parseInt(String(q('.sec h2').textContent).replace(/[^\d]/g, ''), 10);
+    ok('#6 the cash counter equals the cash rows (' + cashCount + ' vs ' + qa('#cash-body .op').length + ')',
+      cashCount === qa('#cash-body .op').length);
+
+    /* ================= 7. deleting a cash movement asks first ====================== */
+    var cashN = S.data.cash.length;
+    click(q('[data-act=open-cash][data-id="k2"]'));
+    click(q('.sheet [data-act=del-cash]'));
+    ok('#7 a cash delete asks for confirmation', !!q('.sheet [data-act=confirm-yes]') && S.data.cash.length === cashN);
+    click(q('.sheet [data-act=confirm-yes]'));
+    ok('#7 confirming really deletes it', S.data.cash.length === cashN - 1 && !K.cashItem('k2'));
+
+    /* ================= 8. a wrong PIN of any length reports and clears ============= */
+    S.data.settings.pinLen = 4;
+    S.locked = true; S.pinBuf = ''; S.pinError = '';
+    window.Native.verifyPin = function (p) { return p === '1234' ? '1' : '0'; };
+    K.render();
+    ok('#8 four dots for a 4-digit PIN', qa('.dots i').length === 4);
+    keys(['9', '9', '9', '9']);
+    ok('#8 a wrong 4-digit PIN reports at once', S.pinError === K.t('pinWrong'));
+    ok('#8 the dots are cleared, so the user is never stuck', S.pinBuf === '' && qa('.dots i.on').length === 0);
+    keys(['1', '2', '3', '4']);
+    ok('#8 the right PIN still unlocks', S.locked === false);
+    S.locked = false; K.render();
+
+    /* ================= 9 + 10. the sheet fits, and 320px does not clip ============ */
+    /* probe the keypad in a 320px-wide box: the grid must shrink, not overflow */
+    var probe = document.createElement('div');
+    probe.style.cssText = 'width:320px;position:absolute;left:-9999px;top:0;background:#fff';
+    probe.innerHTML = '<div class="sheet" style="width:320px"><div class="padwrap">' + K.padHtml() + '</div></div>';
+    document.body.appendChild(probe);
+    var probePad = probe.querySelector('.pad');
+    ok('#10 no keypad key is clipped at 320px (' + probePad.scrollWidth + ' vs ' + probePad.clientWidth + ')',
+      probePad.scrollWidth <= probePad.clientWidth + 1);
+    var lastKey = probe.querySelectorAll('.pad button');
+    var boxR = probe.getBoundingClientRect();
+    var lastR = lastKey[lastKey.length - 1].getBoundingClientRect();
+    ok('#10 the last key stays inside the 320px sheet', lastR.right <= boxR.right + 1 && lastR.left >= boxR.left - 1);
+    document.body.removeChild(probe);
+
+    /* ================= 11. english currency symbols =============================== */
+    S.lang = 'en'; K.go('debts');
+    ok('#11 EGP prints as EGP in English', K.curSym('EGP') === 'EGP');
+    ok('#11 JOD prints as JOD in English', K.curSym('JOD') === 'JOD');
+    ok('#11 no Arabic symbol leaks into the English screen',
+      q('.totals').textContent.indexOf('ج.م') < 0 && q('.totals').textContent.indexOf('EGP') >= 0);
+    S.lang = 'ar'; K.render();
+
+    /* ================= 12. restoring a file asks first ============================ */
+    var restoreCalls = 0;
+    window.Native.restore = function () { restoreCalls++; return 'started'; };
+    K.go('settings');
+    click(q('[data-act=restore]'));
+    ok('#12 restore asks before replacing the data', !!q('.sheet [data-act=confirm-yes]') && restoreCalls === 0);
+    click(q('.sheet [data-act=confirm-yes]'));
+    ok('#12 confirming calls the restore', restoreCalls === 1);
+
+    /* ================= 13. closed-folder labels are not glued to the number ======== */
+    S.closingId = 'cl1'; S.archKind = 'cash'; K.go('closing');
+    var tot = q('.curblock .tot'), lbl = q('.curblock .lbl');
+    ok('#13 the label sits on its own line', !!tot && getComputedStyle(tot).flexDirection === 'column');
+    ok('#13 the label is a block above the amount', !!lbl && getComputedStyle(lbl).display === 'block');
+
+    /* ================= 14. the zero-amount message names the amount ================ */
+    K.go('cash');
+    click(q('[data-act=open-cash-new][data-type=sale]'));
+    click(q('.sheetfoot button[type=submit]'));
+    var toastTxt = (q('#toast-root .toast') || {}).textContent || '';
+    ok('#14 the message is about the amount (' + toastTxt + ')',
+      toastTxt === K.t('requiredAmount') && toastTxt.indexOf(K.t('name')) < 0);
+    K.closeSheet();
+
+    /* ================= 15. toasts do not stack ==================================== */
+    K.toast('one'); K.toast('two');
+    ok('#15 only one toast is on screen', qa('#toast-root .toast').length === 1);
+
+    /* ================= 16. the web build speaks web =============================== */
+    K.APP.web = true; K.go('settings');
+    var setTxt = q('#app').textContent;
+    ok('#16 the web build offers a downloaded file', setTxt.indexOf(K.t('backupFile')) >= 0);
+    ok('#16 it never mentions Drive', setTxt.indexOf('درايف') < 0);
+    ok('#16 it warns that the browser holds the data', setTxt.indexOf(K.t('webWarn')) >= 0);
+    K.APP.web = false; K.render();
+
+    /* ================= 17 + 18 + 19. report columns and the period ================ */
+    var txSpec = K.specTx();
+    var tcols = colsOf(txSpec)[0];
+    ok('#17/#18 the transactions report has one amount column pair and a note column',
+      tcols.indexOf(K.t('amount')) < 0 && tcols.indexOf(K.t('note')) >= 0 &&
+      tcols.indexOf(K.t('took')) >= 0 && tcols.indexOf(K.t('gave')) >= 0);
+    var trows = rowsOf(txSpec);
+    ok('#18 the note is its own cell, not glued to the name',
+      trows.length > 0 && trows[0][2] !== undefined);
+    S.month = '2026-11';
+    var novSpec = K.specTx();
+    var novRows = rowsOf(novSpec);
+    ok('#19 the transactions report follows the month filter (' + novRows.length + ' rows)',
+      novRows.length === 1 && novRows[0][0] === K.fmtDate('2026-11-05'));
+    ok('#19 the report states its period',
+      novSpec.blocks.some(function (b) { return b.type === 'note' && b.text.indexOf(K.t('periodLabel')) >= 0; }));
+    S.month = 'all'; K.render();
+
+    /* ================= 20. a hardware keyboard can type the amount ================ */
+    K.go('cash');
+    click(q('[data-act=open-cash-new][data-type=sale]'));
+    ok('#20 the amount field still cannot raise the system keyboard', q('#f-amount').readOnly === true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '7', bubbles: true }));
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }));
+    ok('#20 typing 7 then 5 on a keyboard fills the field', q('#f-amount').value === '75');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
+    ok('#20 backspace edits it', q('#f-amount').value === '7');
+    K.closeSheet();
+
+    /* ================= 21. excel: real dates, real notes, a total row ============= */
+    var cap = null;
+    var realBuild = window.KXlsx.build;
+    window.KXlsx.build = function (sheets) { cap = sheets; return realBuild(sheets); };
+    K.actions['xlsx']();
+    window.KXlsx.build = realBuild;
+    var balRows = (cap || [])[0].rows;
+    var entRows = (cap || [])[1].rows;
+    ok('#21 a date cell is a real date', !!entRows && entRows[1][0] && entRows[1][0].t === 'date');
+    ok('#21 an amount cell is a formatted number',
+      !!entRows && entRows[1][4] && entRows[1][4].t === 'money' && typeof entRows[1][4].v === 'number');
+    ok('#21 the balances sheet ends with a total row',
+      balRows[balRows.length - 1][0] === K.t('totals'));
+    ok('#21 the balances sheet carries the real note column',
+      balRows.some(function (r) { return r[0] === 'أحمد محمد' && r[8] !== undefined; }));
+
+    /* ================= 22. the new-account keypad is on screen =================== */
+    K.go('debts');
+    click(q('[data-act=open-party]'));
+    var padR = q('.sheet .pad').getBoundingClientRect();
+    var footR = q('.sheetfoot').getBoundingClientRect();
+    ok('#22 the whole keypad is visible in the new-account form (' + Math.round(padR.bottom) + ' < ' + Math.round(footR.top) + ')',
+      padR.bottom <= footR.top + 1 && padR.top >= 0 && padR.bottom <= window.innerHeight);
+    K.closeSheet();
+
+    /* ================= 23. every month with data is in the picker ================= */
+    click(q('[data-act=open-month]'));
+    var mRows = qa('.sheet [data-act=set-month]').map(function (b) { return b.getAttribute('data-v'); });
+    ok('#23 the month sheet lists every month with data (' + mRows.join(',') + ')',
+      mRows.indexOf('2026-11') >= 0 && mRows.indexOf('2026-12') >= 0 && mRows.length >= 4);
+    K.closeSheet();
+
+    /* ================= 24. a duplicate name warns first =========================== */
+    var partiesN = S.data.parties.length;
+    K.go('debts');
+    click(q('[data-act=open-party]'));
+    q('#f-name').value = 'أحمد محمد';
+    click(q('.sheetfoot button[type=submit]'));
+    ok('#24 a duplicate name is not saved silently',
+      S.data.parties.length === partiesN && !!q('.sheet [data-act=save-party-dup]'));
+    click(q('.sheet [data-act=save-party-dup]'));
+    ok('#24 confirming saves it anyway', S.data.parties.length === partiesN + 1);
+    S.data.parties.pop();
+
+    /* ================= 25. an archived currency loses its chip ==================== */
+    ok('#25 gold still has a chip while the account lives', K.ccyList('debts').indexOf('GOLD') >= 0);
+    S.data.parties.forEach(function (p) { if (p.cur === 'GOLD') { p.archived = true; } });
+    K.go('debts');
+    ok('#25 archiving the gold account drops its chip', K.ccyList('debts').indexOf('GOLD') < 0);
+    ok('#25 the chips row no longer shows grams',
+      String((q('.ccy') || {}).textContent || '').indexOf(K.curSym('GOLD')) < 0);
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message) + ' @ ' + (err && err.stack ? String(err.stack).split('\n')[1] : ''));
+  }
+  var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+  document.body.appendChild(pre);
+}, 300); });
+</script>
+</body></html>

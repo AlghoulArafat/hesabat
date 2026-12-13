@@ -1,0 +1,159 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script>
+<script src="../app/assets/local.js"></script>
+<script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 2.8: the statement reads live movements, the back arrow goes back, the english
+   currency row stays inside the card, and the landscape home shows rows */
+var log = [];
+var S = window.K.S;
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function rowsOf(spec) {
+  var out = [];
+  (spec.blocks || []).forEach(function (b) { if (b.type === 'table') { b.rows.forEach(function (r) { out.push(r); }); } });
+  return out;
+}
+function boxesOf(spec) {
+  var out = [];
+  (spec.blocks || []).forEach(function (b) { if (b.type === 'boxes') { out = out.concat(b.items); } });
+  return out;
+}
+function footerOf(spec) {
+  var f = null;
+  (spec.blocks || []).forEach(function (b) { if (b.type === 'table' && b.footer) { f = b.footer; } });
+  return f;
+}
+
+var DATA = {
+  v: 3, settings: { lang: 'ar', cur: 'EGP', store: 'متجري' },
+  parties: [
+    { id: 'c1', kind: 'customer', name: 'عميل أرشيف', cur: 'EGP', created: '2026-12-01' },
+    { id: 'c2', kind: 'customer', name: 'عميل سليم', cur: 'EGP', created: '2026-12-01' }
+  ],
+  entries: [
+    { id: 'e1', pid: 'c1', type: 'debt', amount: 1000, date: '2026-12-01', note: 'أول', ts: 1 },
+    { id: 'e2', pid: 'c1', type: 'debt', amount: 500, date: '2026-12-02', note: 'تاني', ts: 2, archived: true },
+    { id: 'e3', pid: 'c1', type: 'payment', amount: 200, date: '2026-12-03', note: 'دفع', ts: 3 },
+    { id: 'e4', pid: 'c2', type: 'debt', amount: 700, date: '2026-12-04', note: 'سليم', ts: 4 }
+  ],
+  cash: [
+    { id: 'k1', type: 'sale', amount: 400, date: '2026-12-05', cur: 'EGP', note: 'بيع', ts: 10 },
+    { id: 'k2', type: 'sale', amount: 100, date: '2026-12-06', cur: 'EGP', note: 'مؤرشف', archived: true, ts: 11 }
+  ],
+  closings: []
+};
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    S.data = K.normalize(DATA);
+    S.lang = 'ar'; S.view = 'debts'; S.tab = 'customer'; S.month = 'all'; S.ccy = 'EGP';
+    S.q = ''; S.select = false; S.picked = {}; S.locked = false;
+    K.render();
+
+    /* ============ 1. the statement is the live statement ============ */
+    var spec = K.specStatement('c1');
+    var rows = rowsOf(spec);
+    ok('#1 the archived movement is not a row of the statement (' + rows.length + ')', rows.length === 2);
+    ok('#1 the archived amount never appears', JSON.stringify(spec).indexOf('1,500.00') < 0);
+    var boxes = boxesOf(spec);
+    var tookBox = boxes.filter(function (b) { return b.label.indexOf(K.t('took')) >= 0; })[0];
+    ok('#1 «أخذت» is the live total (1,000)', !!tookBox && tookBox.value === K.num(1000, 'EGP'));
+    var balBox = boxes.filter(function (b) { return b.label.indexOf(K.t('balance')) >= 0; })[0];
+    ok('#1 the balance box matches the live balance (800)', !!balBox && balBox.value === K.num(800, 'EGP'));
+    var lastRow = rows[rows.length - 1];
+    ok('#1 the running balance ends at the live balance', lastRow[3] === K.num(800, 'EGP'));
+    var foot = footerOf(spec);
+    ok('#1 the table total row agrees with the box', !!foot && foot[2] === K.num(1000, 'EGP') && foot[3] === K.num(800, 'EGP'));
+    ok('#1 and the card on the screen says the same', (function () {
+      K.go('party', { partyId: 'c1' });
+      return q('.balance-card .big').textContent === K.money(800, 'EGP');
+    })());
+
+    /* every other surface that lists movements */
+    ok('#1 the party screen lists 2 movements', qa('#app .op').length === 2);
+    ok('#1 the transactions report has no archived row',
+      rowsOf(K.specTx()).every(function (r) { return r[1] !== 'عميل أرشيف' || r[3] !== K.num(500, 'EGP'); }));
+    ok('#1 the last-activity line is not an archived date',
+      K.lastDate(K.party('c1')) === '2026-12-03');
+    var cap = null;
+    var realBuild = window.KXlsx.build;
+    window.KXlsx.build = function (sheets) { cap = sheets; return realBuild(sheets); };
+    K.actions['xlsx']();
+    window.KXlsx.build = realBuild;
+    var bal = (cap || [])[0].rows;
+    var c1row = bal.filter(function (r) { return r[0] === 'عميل أرشيف'; })[0];
+    ok('#1 the excel balance row counts live movements only',
+      !!c1row && c1row[5] && c1row[5].v === 1000 && c1row[6] && c1row[6].v === 800);
+    var ent = (cap || [])[1].rows;
+    ok('#1 the excel entries sheet has no archived movement',
+      ent.length === 4 && !ent.some(function (r) { return r[5] === 'تاني'; }));
+
+    /* ============ 2. the back arrow is a real history step ============ */
+    S.histDepth = 0;
+    K.go('debts');
+    K.go('party', { partyId: 'c2' });
+    var depth = S.histDepth;
+    ok('#2 a navigation adds one history entry', depth === 2);
+    var backCalls = 0, realBack = window.history.back;
+    window.history.back = function () { backCalls++; };
+    click(q('[data-act=back]'));
+    ok('#2 the back chevron calls history.back()', backCalls === 1);
+    ok('#2 it does not push a new entry', S.histDepth === depth);
+    window.history.back = realBack;
+    /* with nothing to go back to it goes to the parent screen without growing the history */
+    S.histDepth = 0;
+    K.go('reports');
+    S.histDepth = 0;
+    click(q('[data-act=back-settings]'));
+    ok('#2 with no history it lands on the parent screen', S.view === 'settings');
+    ok('#2 and the history entry is replaced, not pushed', S.histDepth === 0);
+
+    /* ============ 3. the english currency row stays inside the card ============ */
+    S.lang = 'en'; S.view = 'settings'; K.render();
+    var segs = qa('.card .seg');
+    var curSeg = segs[1];
+    ok('#3 six currencies are offered', curSeg && curSeg.querySelectorAll('button').length === 6);
+    var card = curSeg.closest('.card').getBoundingClientRect();
+    var btns = Array.prototype.slice.call(curSeg.querySelectorAll('button'));
+    ok('#3 every currency button is inside the card',
+      btns.every(function (b) {
+        var r = b.getBoundingClientRect();
+        return r.left >= card.left - 0.5 && r.right <= card.right + 0.5;
+      }));
+    ok('#3 the row wraps instead of overflowing',
+      curSeg.scrollWidth <= curSeg.clientWidth + 1);
+    ok('#3 Gold (g) is readable, not clipped',
+      btns.some(function (b) { return b.textContent.trim() === K.curName('GOLD'); }));
+    var lastBtn = btns[btns.length - 1].getBoundingClientRect();
+    ok('#3 the last currency is on a later row (wrapped)',
+      lastBtn.top > btns[0].getBoundingClientRect().top + 2);
+    S.lang = 'ar'; K.render();
+
+    /* ============ 4. the home screen always leaves a row on screen ============ */
+    /* run this file at 390x844 and again at 844x390: in landscape the header, the totals
+       and the pills shrink so the first customer is visible without scrolling */
+    S.view = 'debts'; S.ccy = 'EGP'; S.q = ''; S.month = 'all'; K.render();
+    var listTop = q('#list-body').getBoundingClientRect().top;
+    var navTop = q('.nav') ? q('.nav').getBoundingClientRect().top : window.innerHeight;
+    var rowH = q('#list-body .row') ? q('#list-body .row').getBoundingClientRect().height : 0;
+    var room = Math.round(navTop - listTop);
+    ok('#4 the list starts above the bottom nav (' + Math.round(listTop) + ' < ' + Math.round(navTop) + ')',
+      listTop < navTop);
+    ok('#4 at least one row fits without scrolling (' + room + 'px of room for a ' + Math.round(rowH) + 'px row)',
+      rowH > 0 && room >= rowH);
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message) + ' @ ' + (err && err.stack ? String(err.stack).split('\n')[1] : ''));
+  }
+  var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+  document.body.appendChild(pre);
+}, 300); });
+</script>
+</body></html>

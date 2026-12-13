@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the chosen logo sits on white; the adaptive background keeps it white -->
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>

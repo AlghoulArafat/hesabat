@@ -1,0 +1,118 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="../app/assets/xlsx.js"></script><script src="../web/pdf-web.js"></script>
+<script src="../web/native-web.js"></script>
+<script src="../app/assets/core.js"></script>
+<script src="../app/assets/views.js"></script><script src="../app/assets/actions.js"></script>
+<script src="../app/assets/reports.js"></script>
+<script>
+/* 2.16:
+   1 the browser build locks like the APK when the tab was away for the lock time
+   2 the add button moves into the top bar in landscape (the CSS switch; the render is checked
+     in the browser, this page checks the markup and the rules)
+   3 no automatic backup in the manifest (checked by the build, not here)
+   4 the PDF keeps the Arabic file name the app passes
+   5 two saves in the same second are two snapshots */
+var log = [];
+var S = window.K.S;
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function q(s) { return document.querySelector(s); }
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+window.addEventListener('load', function () { setTimeout(function () {
+  (async function () {
+    try {
+      /* ============ 1. the web lock ============ */
+      localStorage.clear();
+      window.Native.saveData(JSON.stringify({ v: 3, settings: { lang: 'ar', cur: 'EGP', store: 'م', pinLen: 4 }, parties: [], entries: [], cash: [], closings: [] }));
+      S.data = K.load();
+      S.lang = 'ar'; S.view = 'debts'; S.locked = false; S.pinBuf = ''; S.select = false; S.picked = {};
+      K.render();
+      var locks = 0;
+      var realLock = window.onAppLock;
+      window.onAppLock = function () { locks++; realLock(); };
+      localStorage.setItem('hesabat.pin', JSON.stringify({ salt: 'aa', hash: 'bb' }));
+      ok('#1 the web bridge offers the resume check', typeof window.Native.checkResume === 'function');
+      /* away for less than the lock time: no lock */
+      localStorage.setItem('hesabat.hide.at', String(Date.now() - 5000));
+      window.Native.checkResume();
+      ok('#1 a short trip does not lock (' + locks + ')', locks === 0 && S.locked === false);
+      /* away longer than the lock time, with a PIN set: it locks */
+      localStorage.setItem('hesabat.hide.at', String(Date.now() - 60000));
+      var locked = window.Native.checkResume();
+      ok('#1 a long absence locks the app (' + locked + ', locked=' + S.locked + ')', locked === true && S.locked === true);
+      ok('#1 and the lock screen is on', !!q('.lock') && q('#app').textContent.indexOf(K.t('lockedTitle')) >= 0);
+      /* the same, with a sheet open: it must not interrupt */
+      S.locked = false; K.render();
+      locks = 0;
+      K.sheet('<h2>sheet</h2>');
+      localStorage.setItem('hesabat.hide.at', String(Date.now() - 60000));
+      window.Native.checkResume();
+      ok('#1 a long absence with a sheet open does not interrupt (' + locks + ')', locks === 0 && S.locked === false);
+      K.closeSheet();
+      /* and with no PIN set it never locks */
+      localStorage.removeItem('hesabat.pin');
+      locks = 0;
+      localStorage.setItem('hesabat.hide.at', String(Date.now() - 60000));
+      window.Native.checkResume();
+      ok('#1 with no PIN there is nothing to unlock (' + locks + ')', locks === 0);
+      ok('#1 the stored mark is cleared after a check', !localStorage.getItem('hesabat.hide.at'));
+
+      /* ============ 2. the add button in the top bar ============ */
+      S.locked = false; S.view = 'debts'; S.tab = 'customer'; S.select = false;
+      K.render();
+      ok('#2 the debts screen carries a top-bar add button', !!q('.topbar .addtop'));
+      ok('#2 it opens the same action as the floating button',
+        q('.topbar .addtop').getAttribute('data-act') === 'open-party' &&
+        q('.topbar .addtop').getAttribute('data-kind') === 'customer');
+      ok('#2 it is hidden in portrait by the default rule',
+        getComputedStyle(q('.topbar .addtop')).display === 'none');
+      ok('#2 the floating button is still there for portrait', !!q('.fab'));
+
+      /* ============ 4. the PDF name ============ */
+      var clicked = null;
+      var realClick = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () { clicked = String(this.download || ''); };
+      var realBlob = window.KWebPdf.blob;
+      window.KWebPdf.blob = function () { return Promise.resolve(new Blob(['x'], { type: 'application/pdf' })); };
+      var arabic = K.fileName(K.t('pdfTx'), '.pdf');
+      K.N.exportPdf(JSON.stringify(K.specTx()), arabic);
+      await wait(250);
+      ok('#4 the PDF downloads with the Arabic name the app passes (' + clicked + ')',
+        clicked === arabic && clicked.indexOf('سجل الحسابات') === 0);
+      clicked = null;
+      K.N.exportPdf(JSON.stringify(K.specTx()), '');
+      await wait(250);
+      ok('#4 an empty name falls back to a Latin one with the date (' + clicked + ')',
+        /^hesabat-[a-z-]+-\d{4}-\d{2}-\d{2}\.pdf$/.test(clicked || ''));
+      window.KWebPdf.blob = realBlob;
+      HTMLAnchorElement.prototype.click = realClick;
+
+      /* ============ 5. two saves in one second ============ */
+      localStorage.clear();
+      var d1 = { v: 3, settings: { lang: 'ar', cur: 'EGP', store: 'م' }, parties: [{ id: 'p1', kind: 'customer', name: 'أ', cur: 'EGP' }], entries: [], cash: [], closings: [] };
+      var d2 = JSON.parse(JSON.stringify(d1));
+      d2.parties.push({ id: 'p2', kind: 'customer', name: 'ب', cur: 'EGP' });
+      window.Native.saveData(JSON.stringify(d1));
+      window.Native.saveData(JSON.stringify(d2));
+      var snaps = JSON.parse(window.Native.snaps()).filter(function (x) { return x.n.indexOf('hesabat-snap-') === 0; });
+      ok('#5 the first save is kept as a snapshot', snaps.length === 1);
+      /* the same second again: the second snapshot must not overwrite the first */
+      window.Native.saveData(JSON.stringify(d1));
+      var after = JSON.parse(window.Native.snaps()).filter(function (x) { return x.n.indexOf('hesabat-snap-') === 0; });
+      ok('#5 a second save inside the same second gets its own file (' + after.map(function (x) { return x.n; }).join(', ') + ')',
+        after.length === 2 && after[0].n !== after[1].n);
+      ok('#5 and both names are still readable snapshots',
+        after.every(function (x) { return /^hesabat-snap-\d{8}-\d{6}(-\d+)?\.json$/.test(x.n); }));
+      ok('#5 the newest one is the state before the last save',
+        JSON.parse(window.Native.readSnap(after[0].n)).parties.length === 2);
+    } catch (err) {
+      log.push('FAIL threw: ' + (err && err.message) + ' @ ' + (err && err.stack ? String(err.stack).split('\n')[1] : ''));
+    }
+    var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+    document.body.appendChild(pre);
+  })();
+}, 300); });
+</script>
+</body></html>

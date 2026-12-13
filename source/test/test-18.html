@@ -1,0 +1,185 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../app/assets/app.css"></head>
+<body><div id="app"></div><div id="sheet-root"></div><div id="toast-root"></div>
+<script src="mock.js"></script>
+<script>window.__HESABAT_TEST = { view: 'debts' };</script>
+<script src="../app/assets/xlsx.js"></script><script src="../app/assets/core.js"></script><script src="../app/assets/views.js"></script>
+<script src="../app/assets/actions.js"></script><script src="../app/assets/reports.js"></script>
+<script>
+/* 2.0: EUR everywhere, gold by the gram in the debts book only */
+var log = [];
+function ok(n, c) { log.push((c ? 'OK   ' : 'FAIL ') + n); }
+function note(n) { log.push('NOTE ' + n); }
+function q(s) { return document.querySelector(s); }
+function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+function click(e) { if (!e) { return false; } e.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); return true; }
+function key(k) { return click(q('.pad [data-k="' + k + '"]')); }
+function keys(l) { l.forEach(function (k) { key(k); }); }
+function setVal(id, v) { var e = document.getElementById(id); if (e) { e.value = v; } return !!e; }
+function save() { return click(q('.sheetfoot button[type=submit]')); }
+function pickCcy(code) { click(q('#f-cur-btn')); click(q('#f-cur-menu .dditem[data-v="' + code + '"]')); }
+function cashNet(cur) {
+  var t = { in: 0, out: 0 };
+  K.S.data.cash.forEach(function (c) {
+    if ((c.cur || 'EGP') !== cur || K.isArchived(c) || c.closingId) { return; }
+    if (c.type === 'expense') { t.out += Number(c.amount) || 0; } else { t.in += Number(c.amount) || 0; }
+  });
+  return t.in - t.out;
+}
+function hasThreeDec(s) { return /^[0-9,]+\.[0-9]{3}$/.test(String(s)); }
+
+window.addEventListener('load', function () { setTimeout(function () {
+  try {
+    /* ---------- 1. the units ---------- */
+    var eur = K.cur('EUR'), gold = K.cur('GOLD');
+    ok('EUR is in K.CUR with the euro sign', !!eur && eur.sym === '\u20AC' && eur.dec === 2);
+    ok('EUR is called يورو / Euro', eur && eur.ar === 'يورو' && eur.en === 'Euro');
+    ok('GOLD is in K.CUR with 3 decimals', !!gold && gold.dec === 3 && gold.debts === 1);
+    ok('GOLD is called ذهب (جرام) / Gold (g)', gold && gold.ar === 'ذهب (جرام)' && gold.en === 'Gold (g)');
+    ok('the default currency is still EGP', (K.S.data.settings.cur || 'EGP') === 'EGP');
+    ok('EUR shows 2 decimals and the sign', K.money(12.75, 'EUR') === '12.75 \u20AC');
+    ok('gold shows 3 decimals and the gram unit', K.money(12.75, 'GOLD') === '12.750 \u062C\u0631\u0627\u0645');
+    ok('gold rounds to 3 decimals', K.money(12.7555, 'GOLD') === '12.756 \u062C\u0631\u0627\u0645');
+    ok('cash units exclude gold, debts units include it',
+      K.curList('cash').indexOf('GOLD') < 0 && K.curList('cash').indexOf('EUR') >= 0 &&
+      K.curList('debts').indexOf('GOLD') >= 0);
+    ok('gold placeholder is 0.000, euro 0.00', K.amtPh('GOLD') === '0.000' && K.amtPh('EUR') === '0.00');
+
+    /* ---------- 2. a euro account and a euro entry ---------- */
+    K.go('debts');
+    click(q('.fab'));
+    setVal('f-name', 'عميل اليورو');
+    pickCcy('EUR');
+    ok('the party form keeps EUR and relabels the amount', q('#f-cur').value === 'EUR' && q('#f-amount').placeholder === '0.00');
+    keys(['5', '0']);
+    save();
+    var eurP = K.S.data.parties[K.S.data.parties.length - 1];
+    ok('a euro account saves with cur EUR and 50 opening', eurP && eurP.cur === 'EUR' && Math.abs(K.partyBalance(eurP) - 50) < 0.001);
+    var egpCustBefore = (K.kindSplit('customer')['EGP'] || { pos: 0, neg: 0 });
+    var egpNetBefore = egpCustBefore.pos - egpCustBefore.neg;
+    K.go('party', { partyId: eurP.id });
+    click(q('.actionbar [data-act=open-entry-new][data-type=debt]'));
+    ok('the euro entry form is labelled with the euro', (q('.sheet .formbody label') || {}).textContent === K.t('amount') + ' (يورو)');
+    keys(['1', '2', '5', '.', '5']);
+    save();
+    ok('a euro entry of 125.50 lands on the euro balance',
+      Math.abs(K.partyBalance(K.party(eurP.id)) - 175.5) < 0.001);
+    var egpCustAfter = (K.kindSplit('customer')['EGP'] || { pos: 0, neg: 0 });
+    ok('the EGP customer total did not move',
+      Math.abs((egpCustAfter.pos - egpCustAfter.neg) - egpNetBefore) < 0.001);
+    K.go('debts');
+    ok('the debts chips now list EUR', qa('.ccy button').map(function (b) { return b.getAttribute('data-v'); }).indexOf('EUR') >= 0);
+
+    /* ---------- 3. a gold supplier ---------- */
+    K.go('debts');
+    click(qa('.tabs button')[1]);            /* الموردين */
+    var egpSupBefore = (K.kindSplit('supplier')['EGP'] || { pos: 0, neg: 0 });
+    var egpSupNetBefore = egpSupBefore.pos - egpSupBefore.neg;
+    ok('no gold chip before there is any gold', qa('.ccy button').map(function (b) { return b.getAttribute('data-v'); }).indexOf('GOLD') < 0);
+    click(q('.fab'));
+    setVal('f-name', 'مورد الذهب');
+    pickCcy('GOLD');
+    ok('picking gold switches the amount field to 3 decimals', q('#f-amount').placeholder === '0.000');
+    keys(['1', '2', '.', '7', '5']);
+    save();
+    var goldP = K.S.data.parties[K.S.data.parties.length - 1];
+    ok('a gold supplier saves 12.75 g', goldP && goldP.cur === 'GOLD' && Math.abs(K.partyBalance(goldP) - 12.75) < 0.0001);
+    K.go('party', { partyId: goldP.id });
+    click(q('.actionbar [data-act=open-entry-new][data-type=debt]'));
+    ok('the gold entry form is labelled with the gram unit',
+      q('#f-amount').parentNode.querySelector('label').textContent.indexOf('ذهب (جرام)') >= 0);
+    ok('the gold entry field asks for 3 decimals', q('#f-amount').placeholder === '0.000');
+    keys(['3', '.', '5']);
+    save();
+    ok('12.750 + 3.500 = 16.250 grams on the balance', Math.abs(K.partyBalance(K.party(goldP.id)) - 16.25) < 0.0001);
+    K.go('debts');
+    click(qa('.tabs button')[1]);
+    ok('the gold chip shows the grams with 3 decimals',
+      (function () {
+        var b = q('.ccy button[data-v="GOLD"]');
+        return !!b && b.textContent.indexOf('16.250') >= 0;
+      })());
+    var egpSupAfter = (K.kindSplit('supplier')['EGP'] || { pos: 0, neg: 0 });
+    ok('grams never enter the EGP supplier total',
+      Math.abs((egpSupAfter.pos - egpSupAfter.neg) - egpSupNetBefore) < 0.001);
+    var sp = K.kindSplit('supplier');
+    ok('gold and EGP sit in separate buckets', sp.GOLD && sp.EGP && Math.abs((sp.GOLD.pos - sp.GOLD.neg) - 16.25) < 0.0001);
+
+    /* ---------- 4. the cash book never offers gold ---------- */
+    K.go('cash');
+    ok('no gold chip in the cash book', qa('.ccy button').map(function (b) { return b.getAttribute('data-v'); }).indexOf('GOLD') < 0);
+    click(qa('[data-act=open-cash-new]')[0]);
+    click(q('#f-cur-btn'));
+    var cashCodes = qa('#f-cur-menu .dditem').map(function (b) { return b.getAttribute('data-v'); });
+    ok('the cash form lists EUR but not gold (' + cashCodes.join(',') + ')',
+      cashCodes.indexOf('EUR') >= 0 && cashCodes.indexOf('GOLD') < 0);
+    click(q('#f-cur-menu .dditem[data-v="EUR"]'));
+    var egpCashBefore = cashNet('EGP');
+    keys(['2', '5', '0']);
+    save();
+    var lastCash = K.S.data.cash[K.S.data.cash.length - 1];
+    ok('a 250 EUR cash entry is stored in EUR', lastCash && lastCash.cur === 'EUR' && Number(lastCash.amount) === 250);
+    ok('the EGP cash total is untouched by the euro entry', Math.abs(cashNet('EGP') - egpCashBefore) < 0.001);
+    ok('the euro cash total is its own number', Math.abs(cashNet('EUR') - 250) < 0.001);
+
+    /* ---------- 5. the balances report ---------- */
+    var spec = K.specBalances();
+    var titles = spec.blocks.filter(function (b) { return b.type === 'section'; }).map(function (b) { return b.title; });
+    ok('the balances report has a gold section', titles.some(function (t) { return t.indexOf('ذهب (جرام)') >= 0; }));
+    var goldTable = spec.blocks.filter(function (b) {
+      return b.type === 'table' && b.rows.some(function (r) { return r.indexOf(K.curName('GOLD')) >= 0; });
+    })[0];
+    ok('the gold row prints 16.250 grams', !!goldTable && goldTable.rows.some(function (r) {
+      return r.some(function (cell) { return hasThreeDec(cell) && String(cell).replace(/,/g, '') === '16.250'; });
+    }));
+    var eurRow = spec.blocks.filter(function (b) {
+      return b.type === 'table' && b.rows.some(function (r) { return r.indexOf('يورو') >= 0; });
+    })[0];
+    ok('the euro account prints its balance in the currency table', !!eurRow && eurRow.rows.some(function (r) {
+      return r.some(function (cell) { return String(cell) === '175.50'; });
+    }));
+    var cashSec = spec.blocks.filter(function (b) { return b.type === 'section' && b.title === K.t('cashBook'); })[0];
+    var cashIdx = spec.blocks.indexOf(cashSec);
+    var cashBoxes = spec.blocks.slice(cashIdx + 1).filter(function (b) { return b.type === 'boxes'; })[0];
+    ok('the cash section of the report has no gold box', !!cashBoxes && !cashBoxes.items.some(function (i) {
+      return i.label.indexOf('GOLD') >= 0 || i.label.indexOf('ذهب') >= 0;
+    }));
+    ok('the closing report never mentions gold',
+      JSON.stringify(K.specClosing('cl1')).indexOf('GOLD') < 0 && JSON.stringify(K.specClosing('cl1')).indexOf('ذهب') < 0);
+
+    /* ---------- 6. the excel workbook ---------- */
+    var captured = null;
+    var realBuild = window.KXlsx.build;
+    window.KXlsx.build = function (sheets) { captured = sheets; return realBuild(sheets); };
+    K.actions['xlsx']();
+    window.KXlsx.build = realBuild;
+    ok('the workbook builds', !!captured && captured.length >= 3);
+    var goldSheet = (captured || []).filter(function (s) { return s.name === K.curName('GOLD'); })[0];
+    ok('gold gets its own sheet', !!goldSheet && goldSheet.rows.length >= 2);
+    ok('the gold sheet carries the grams', !!goldSheet && goldSheet.rows.some(function (r) {
+      var v = r[5]; if (v && typeof v === 'object') { v = v.v; }
+      return r[0] === 'مورد الذهب' && Math.abs(Number(v) - 16.25) < 0.0001;
+    }));
+    var cashSheet = (captured || [])[2];
+    ok('no gold rows in the cash sheet', !!cashSheet && !cashSheet.rows.some(function (r) {
+      return r.indexOf(K.curName('GOLD')) >= 0;
+    }));
+
+    /* ---------- 7. english ---------- */
+    K.S.lang = 'en'; K.render();
+    ok('en: gold is Gold (g) with the g symbol', K.curName('GOLD') === 'Gold (g)' && K.curSym('GOLD') === 'g');
+    ok('en: euro is Euro with the euro sign', K.curName('EUR') === 'Euro' && K.curSym('EUR') === '\u20AC');
+    ok('en: grams still print 3 decimals', K.money(16.25, 'GOLD') === '16.250 g');
+    K.go('cash');
+    ok('en: the cash book still hides gold', qa('.ccy button').map(function (b) { return b.getAttribute('data-v'); }).indexOf('GOLD') < 0);
+
+    var pre = document.createElement('pre'); pre.id = 'out'; pre.textContent = log.join('\n');
+    document.body.appendChild(pre);
+  } catch (err) {
+    log.push('FAIL threw: ' + (err && err.message));
+    var pre2 = document.createElement('pre'); pre2.id = 'out'; pre2.textContent = log.join('\n');
+    document.body.appendChild(pre2);
+  }
+}, 250); });
+</script>
+</body></html>
