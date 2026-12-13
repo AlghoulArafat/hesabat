@@ -95,6 +95,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .toolbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
 /* the add button only shows on a phone lying on its side (see the landscape block below) */
 .toolbar .addbtn{display:none}
+.topbar .addtop{display:none}
 .searchbox{
   flex:1;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e6eefa;
   border-radius:24px;padding:9px 14px;min-width:0;
@@ -475,7 +476,10 @@ input,select,textarea{font-family:inherit;font-size:16px}
   /* no room for a floating button beside the list: it moves into the toolbar row, clear
      of the rows, and the add action keeps its own place in the same row */
   .fab{display:none}
-  .toolbar .addbtn{display:flex;width:30px;height:30px;background:#1a73e8;color:#fff}
+  /* 2.16: the add button sits in the top bar as a small round button, not on the search row */
+  .toolbar .addbtn{display:none}
+  .topbar .addtop{display:flex;width:30px;height:30px;background:#1a73e8;color:#fff;flex:0 0 auto}
+  .topbar .addtop .svg-ic{width:17px;height:17px}
   .sheet{max-height:100vh;border-radius:14px 14px 0 0;padding-top:8px}
   .sheet.hasfoot{height:100vh}
   .sheet .grab{display:none}
@@ -1005,10 +1009,19 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     return '' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' +
       pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
   }
-  function snapName(stamp) { return 'konnash-snap-' + stamp + '.json'; }
+  function snapName(key) { return 'konnash-snap-' + key + '.json'; }
   function stampOf(name) {
-    var m = /^konnash-snap-(\d{8}-\d{6})\.json$/.exec(String(name || ''));
+    var m = /^konnash-snap-(\d{8}-\d{6}(?:-\d+)?)\.json$/.exec(String(name || ''));
     return m ? m[1] : '';
+  }
+  /* 2.16: a second save inside the same second gets its own key (…-2, …-3) */
+  function uniqueKey(list) {
+    var base = stampNow();
+    if (list.indexOf(base) < 0) { return base; }
+    for (var n = 2; n < 100; n++) {
+      if (list.indexOf(base + '-' + n) < 0) { return base + '-' + n; }
+    }
+    return base + '-' + Date.now();
   }
   function snapSize(list) {
     var total = 0;
@@ -1019,8 +1032,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     if (!text || text.length < 3) { return; }
     var list = snapIndex();
     if (list.length && lsGet(SNAP_PREFIX + list[list.length - 1]) === text) { return; }
-    var stamp = stampNow();
-    if (list.indexOf(stamp) >= 0) { return; }
+    var stamp = uniqueKey(list);
     if (!lsSet(SNAP_PREFIX + stamp, text)) { return; }        /* out of room: keep what we have */
     list.push(stamp);
     var total = snapSize(list);
@@ -1266,7 +1278,10 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       try { spec = JSON.parse(String(specJson || '{}')); } catch (e) { spec = null; }
       if (!spec) { bridge('pdf', 'err:spec'); return 'started'; }
       if (window.KWebPdf && window.KWebPdf.blob) {
-        var out = latinPdfName(spec);
+        /* 2.16: the same name the app gives every export (سجل الحسابات + التاريخ); the Latin
+           one is only a fallback for an empty name */
+        var out = String(name || '').trim() || latinPdfName(spec);
+        if (!/\.pdf$/i.test(out)) { out += '.pdf'; }
         try {
           window.KWebPdf.blob(spec).then(function (blob) {
             download(blob, out);
@@ -1303,6 +1318,45 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     /* used by the self-test page only */
     _sha256: sha256
   };
+
+  /* ---------------- 2.16: the same lock the APK does on resume ----------------
+   * The page lifecycle replaces onPause/onResume: leaving the tab or the app records the time,
+   * coming back after LOCK_MS asks for the PIN. Nothing happens for a short trip, while a field
+   * has the focus, or while a sheet is open. A reload after a long absence counts too. */
+  var LOCK_MS = 30000;
+  var LOCK_KEY = 'konnash.hide.at';
+
+  function busy() {
+    var a = document.activeElement;
+    var tag = a && a.tagName ? String(a.tagName).toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') { return true; }
+    var sr = document.getElementById('sheet-root');
+    return !!(sr && String(sr.innerHTML || '').trim());
+  }
+  function lockReady() {
+    return !!(window.K && window.K.N && window.K.N.hasPin && window.K.N.hasPin() === '1' && window.onAppLock);
+  }
+  function markHidden() {
+    lsSet(LOCK_KEY, String(Date.now()));
+  }
+  function checkResume() {
+    var at = Number(lsGet(LOCK_KEY) || 0);
+    if (!at) { return false; }
+    lsDel(LOCK_KEY);
+    if (Date.now() - at < LOCK_MS) { return false; }
+    if (busy()) { return false; }
+    if (!lockReady()) { return false; }
+    try { window.onAppLock(); } catch (e) { return false; }
+    return true;
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') { markHidden(); }
+    else { checkResume(); }
+  });
+  window.addEventListener('pagehide', markHidden);
+  window.addEventListener('pageshow', function (ev) { if (ev.persisted) { checkResume(); } });
+  window.addEventListener('load', function () { setTimeout(checkResume, 60); });
+  Native.checkResume = checkResume;      /* the tests drive it directly */
 
   window.Native = Native;
 
@@ -1582,7 +1636,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.15',
+    version: '2.16',
     /* true in the browser (PWA) build: native-web.js sets window.__KONNASH_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -2926,7 +2980,11 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
         'aria-label="' + K.esc(K.t(isCust ? 'addCustomer' : 'addSupplier')) + '">' + K.ic('userplus', 18) + '</button>') +
       '</div>';
     return {
-      top: storeTop(K.t('debtsBook')),
+      /* 2.16: on a phone lying on its side the add button moves into the top bar, so it never
+         sits on the search row (portrait keeps the floating button) */
+      top: storeTop(K.t('debtsBook')) + (S.select ? '' :
+        '<button class="circle addtop" data-act="open-party" data-kind="' + S.tab + '" aria-label="' +
+        K.esc(K.t(isCust ? 'addCustomer' : 'addSupplier')) + '">' + K.ic('userplus', 18) + '</button>'),
       tabs: tabs,
       body: totals + pills + sec + toolbar + '<div id="list-body">' + K.listBody() + '</div>',
       nav: 'debts',
