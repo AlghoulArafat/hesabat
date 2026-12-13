@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1a73e8">
 <title>سجل الحسابات</title>
 <meta name="description" content="دفتر ديون وصندوق شخصي يعمل بدون إنترنت. البيانات على جهازك فقط.">
@@ -24,6 +24,10 @@ body{
   font-family:"Noto Naskh Arabic","Noto Sans Arabic",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%;overscroll-behavior-y:contain;
 }
+/* 2.11: the page never zooms and never pans sideways - it fits the screen like a native app */
+html,body{overflow-x:hidden;touch-action:manipulation}
+#app,.content,.sheet,.formbody,.list,.nav,.actionbar,.topbar{touch-action:manipulation}
+
 #app{min-height:100%;display:flex;flex-direction:column}
 button{font-family:inherit;font-size:inherit;cursor:pointer}
 input,select,textarea{font-family:inherit;font-size:16px}
@@ -1147,7 +1151,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.10',
+    version: '2.11',
     /* true in the browser (PWA) build: native-web.js sets window.__KONNASH_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -1160,25 +1164,26 @@ input,select,textarea{font-family:inherit;font-size:16px}
   K.T = {
     ar: {
       appName: 'سجل الحسابات',
-      debtsBook: 'دفتر الديون', cashBook: 'دفتر النقدية', settings: 'الإعدادات', more: 'المزيد',
-      customers: 'العملاء', suppliers: 'الموردين',
-      mine: 'ليا', onMe: 'عليا',
-      collectDebts: 'تحصيل الديون', txReport: 'تقرير المعاملات',
-      addCustomer: 'إضافة عميل', addSupplier: 'إضافة مورد',
+      debtsBook: 'دفتر الحسابات', cashBook: 'دفتر النقدية', settings: 'الإعدادات', more: 'المزيد',
+      customers: 'حسابات رئيسية', suppliers: 'حسابات فرعية',
+      /* 2.11: one pair of words for the money direction — وارد what came in, صادر what went out */
+      mine: 'وارد', onMe: 'صادر',
+      txReport: 'تقرير المعاملات',
+      addCustomer: 'إضافة حساب رئيسي', addSupplier: 'إضافة حساب فرعي',
       searchCustomers: 'البحث', searchSuppliers: 'البحث',
-      operations: 'عمليات', txs: 'المعاملات', customersCount: 'العملاء', suppliersCount: 'الموردين',
-      took: 'أخذت', gave: 'أعطيت', income: 'دخل', expense: 'مصروف',
+      operations: 'عمليات', txs: 'المعاملات', customersCount: 'حسابات رئيسية', suppliersCount: 'حسابات فرعية',
+      took: 'وارد', gave: 'صادر', income: 'دخل', expense: 'مصروف',
       balance: 'الرصيد', note: 'ملاحظة', amount: 'المبلغ', date: 'التاريخ', currency: 'العملة',
       name: 'الاسم', phone: 'الهاتف', storeName: 'اسم النشاط', storeDefault: 'نشاطي',
       today: 'اليوم', yesterday: 'أمس', agoDays: 'منذ {n} أيام', agoDay: 'منذ يوم',
-      atTime: 'ساعة', noOps: 'لا توجد عمليات بعد', noCustomers: 'لا يوجد عملاء بعد',
-      noSuppliers: 'لا يوجد موردون بعد', noCash: 'لا توجد معاملات بعد',
-      hintAddFirst: 'اضغط إضافة عميل للبدء', hintAddFirstSup: 'اضغط إضافة مورد للبدء',
+      atTime: 'ساعة', noOps: 'لا توجد عمليات بعد', noCustomers: 'لا توجد حسابات رئيسية بعد',
+      noSuppliers: 'لا توجد حسابات فرعية بعد', noCash: 'لا توجد معاملات بعد',
+      hintAddFirst: 'اضغط إضافة حساب رئيسي للبدء', hintAddFirstSup: 'اضغط إضافة حساب فرعي للبدء',
       hintAddCash: 'اضغط دخل أو مصروف لتسجيل أول حركة',
       noResults: 'لا نتائج', settled: 'مسدد بالكامل', remaining: 'متبقي',
-      newCustomer: 'عميل جديد', newSupplier: 'مورد جديد', editCustomer: 'تعديل بيانات',
+      newCustomer: 'حساب رئيسي جديد', newSupplier: 'حساب فرعي جديد', editCustomer: 'تعديل بيانات',
       newEntry: 'معاملة جديدة', editEntry: 'تعديل المعاملة',
-      takeAmount: 'مبلغ أخذته', giveAmount: 'مبلغ أعطيته',
+      takeAmount: 'مبلغ وارد', giveAmount: 'مبلغ صادر',
       newIncome: 'دخل جديد', newExpense: 'مصروف جديد',
       save: 'حفظ', cancel: 'إلغاء', delete: 'حذف', edit: 'تعديل', close: 'إغلاق',
       confirmDelete: 'تأكيد الحذف', confirmDeleteText: 'سيتم حذف هذا السجل نهائيًا. متابعة؟',
@@ -1218,8 +1223,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
       archiveHint: 'كل الحركات مرتبة بالأيام، وتحت كل يوم إجماليه. اضغط أي حركة لفتحها.',
       dayTotal: 'إجمالي اليوم',
       defCurrencyHint: 'العملة الافتراضية للحركات الجديدة، وكل حساب وعملية له عملته ولا تُجمع عملتان معًا.',
-      pdfTxDesc: 'كل الحركات: أخذت وأعطيت، مرتبة بالتاريخ',
-      pdfBalDesc: 'أرصدة العملاء والموردين، عملة عملة',
+      pdfTxDesc: 'كل الحركات: وارد وصادر، مرتبة بالتاريخ',
+      pdfBalDesc: 'أرصدة الحسابات الرئيسية والفرعية، عملة عملة',
       pdfCashDesc: 'الدخل والمصروف وإجمالي كل يوم',
       pdfStmtDesc: 'تقرير لحساب واحد بكل عملياته ورصيده',
       xlsxDesc: 'ثلاث أوراق: الأرصدة والحركات والصندوق',
@@ -1239,7 +1244,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
       closeTxsEmpty: 'لا توجد معاملات لإنهائها',
       closings: 'مجلدات المعاملات المنتهية', noClosings: 'لا توجد معاملات منتهية',
       closingFrom: 'من', closingTo: 'إلى', closingCount: 'حركة', openFolder: 'افتح المجلد',
-      swipeHint: 'اسحب يمينًا أو يسارًا للتبديل بين العملاء والموردين',
+      swipeHint: 'اسحب يمينًا أو يسارًا للتبديل بين الحسابات الرئيسية والفرعية',
       deleteSelected: 'حذف المحدد',
       deleteFoldersText: 'سيتم حذف المجلد وكل الحركات اللي جواه نهائيًا. متابعة؟',
       foldersDeleted: 'تم حذف المجلدات',
@@ -1270,25 +1275,26 @@ input,select,textarea{font-family:inherit;font-size:16px}
     },
     en: {
       appName: 'Account Ledger',
-      debtsBook: 'Debts book', cashBook: 'Cash book', settings: 'Settings', more: 'More',
-      customers: 'Customers', suppliers: 'Suppliers',
-      mine: 'Owed to me', onMe: 'I owe',
-      collectDebts: 'Collect debts', txReport: 'Transactions report',
-      addCustomer: 'Add customer', addSupplier: 'Add supplier',
+      debtsBook: 'Accounts book', cashBook: 'Cash book', settings: 'Settings', more: 'More',
+      customers: 'Main accounts', suppliers: 'Sub accounts',
+      /* 2.11: one pair of words for the money direction — in what came in, out what went out */
+      mine: 'In', onMe: 'Out',
+      txReport: 'Transactions report',
+      addCustomer: 'Add main account', addSupplier: 'Add sub account',
       searchCustomers: 'Search', searchSuppliers: 'Search',
-      operations: 'Operations', txs: 'Transactions', customersCount: 'Customers', suppliersCount: 'Suppliers',
-      took: 'Received', gave: 'Given', income: 'Income', expense: 'Expense',
+      operations: 'Operations', txs: 'Transactions', customersCount: 'Main accounts', suppliersCount: 'Sub accounts',
+      took: 'In', gave: 'Out', income: 'Income', expense: 'Expense',
       balance: 'Balance', note: 'Note', amount: 'Amount', date: 'Date', currency: 'Currency',
       name: 'Name', phone: 'Phone', storeName: 'Business name', storeDefault: 'My business',
       today: 'Today', yesterday: 'Yesterday', agoDays: '{n} days ago', agoDay: 'Yesterday',
-      atTime: 'at', noOps: 'No operations yet', noCustomers: 'No customers yet',
-      noSuppliers: 'No suppliers yet', noCash: 'No transactions yet',
-      hintAddFirst: 'Tap Add customer to start', hintAddFirstSup: 'Tap Add supplier to start',
+      atTime: 'at', noOps: 'No operations yet', noCustomers: 'No main accounts yet',
+      noSuppliers: 'No sub accounts yet', noCash: 'No transactions yet',
+      hintAddFirst: 'Tap Add main account to start', hintAddFirstSup: 'Tap Add sub account to start',
       hintAddCash: 'Tap Income or Expense to record the first entry',
       noResults: 'No matches', settled: 'Fully settled', remaining: 'Remaining',
-      newCustomer: 'New customer', newSupplier: 'New supplier', editCustomer: 'Edit details',
+      newCustomer: 'New main account', newSupplier: 'New sub account', editCustomer: 'Edit details',
       newEntry: 'New transaction', editEntry: 'Edit transaction',
-      takeAmount: 'Amount received', giveAmount: 'Amount given',
+      takeAmount: 'In amount', giveAmount: 'Out amount',
       newIncome: 'New income', newExpense: 'New expense',
       save: 'Save', cancel: 'Cancel', delete: 'Delete', edit: 'Edit', close: 'Close',
       confirmDelete: 'Confirm delete', confirmDeleteText: 'This record will be deleted permanently. Continue?',
@@ -1328,8 +1334,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
       archiveHint: 'All movements grouped by day with each day total. Tap any movement to open it.',
       dayTotal: 'Day total',
       defCurrencyHint: 'Default currency for new entries. Each account and entry keeps its own currency, and currencies are never added together.',
-      pdfTxDesc: 'Every movement: received and given, by date',
-      pdfBalDesc: 'Customer and supplier balances, currency by currency',
+      pdfTxDesc: 'Every movement: in and out, by date',
+      pdfBalDesc: 'Main and sub account balances, currency by currency',
       pdfCashDesc: 'Income, expense and each day total',
       pdfStmtDesc: 'One account with all its operations and balance',
       xlsxDesc: 'Three sheets: balances, entries and cash',
@@ -1349,7 +1355,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
       closeTxsEmpty: 'There is nothing to close',
       closings: 'Closed transaction folders', noClosings: 'No closed transactions yet',
       closingFrom: 'From', closingTo: 'To', closingCount: 'movements', openFolder: 'Open folder',
-      swipeHint: 'Swipe left or right to switch between customers and suppliers',
+      swipeHint: 'Swipe left or right to switch between main and sub accounts',
       deleteSelected: 'Delete selected',
       deleteFoldersText: 'The folder and every transaction inside it will be deleted permanently. Continue?',
       foldersDeleted: 'Folders deleted',
@@ -1383,7 +1389,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
   var S = K.S = {
     data: null, lang: 'ar', view: 'debts', q: '', tab: 'customer', partyId: null,
     locked: false, pinBuf: '', pinMode: 'unlock', pinFirst: '', pinError: '',
-    report: null, hide: false, sort: 'balance', collect: false, archive: false, entryId: null,
+    report: null, hide: false, sort: 'balance', archive: false, entryId: null,
     ccy: 'EGP', archKind: 'debts', exporting: false,
     month: 'all', cq: '', select: false, picked: {}, closingId: null, padMem: 0, histDepth: 0
   };
@@ -1833,10 +1839,9 @@ input,select,textarea{font-family:inherit;font-size:16px}
     });
     return Math.round(b * 1000) / 1000;
   };
-  /* 2.10 — one colour rule for every balance and every movement amount: what grows the
-     balance (net أخذت) is green, what shrinks it (net أعطيت) is red, on customers and
-     suppliers alike. The ليا/عليا labels still say which side the money sits on; only the
-     colour follows the direction, so a supplier row and its card can never disagree. */
+  /* one colour rule for every balance and every movement amount: what grows the balance
+     (وارد) is green, what shrinks it (صادر) is red, on main and sub accounts alike. The
+     labels say the direction too (2.11), so a row and its card can never disagree. */
   K.balCls = function (v) {
     return v > 0.004 ? 'green' : (v < -0.004 ? 'red' : 'muted');
   };
@@ -2343,30 +2348,29 @@ input,select,textarea{font-family:inherit;font-size:16px}
   /* ---------------- debts book (home) ---------------- */
   K.views.debts = function () {
     var isCust = S.tab === 'customer';
-    /* the counter says how many rows are actually on screen (search + range + collect) */
+    /* the counter says how many rows are actually on screen (search + range) */
     var count = K.filteredParties().length;
     var tabs = '<div class="tabs">' +
       '<button class="' + (isCust ? 'on' : '') + '" data-act="tab" data-v="customer">' + K.t('customers') + '</button>' +
       '<button class="' + (!isCust ? 'on' : '') + '" data-act="tab" data-v="supplier">' + K.t('suppliers') + '</button>' +
       '</div>';
     var pills = '<div class="pills">' +
-      '<button class="' + (S.collect ? 'on' : '') + '" data-act="toggle-collect">' + K.ic('check', 16) + K.t('collectDebts') + '</button>' +
       '<button data-act="open-archive" data-kind="debts">' + K.ic('archive', 16) + K.t('archive') + '</button>' +
       '</div>';
     var cur = K.ccyActive('debts');
     var rng = K.filtering();
     var split = K.kindSplit(S.tab, rng)[cur] || { pos: 0, neg: 0 };
-    /* customers: a positive balance is owed to me. suppliers: a positive balance is what I owe them.
-       The colour follows the direction (positive = green), never the label. */
-    var mine = isCust ? split.pos : split.neg;
-    var onme = isCust ? split.neg : split.pos;
+    /* 2.11: the strip reads the money direction on both tabs — وارد is what came in (the
+       positive side, green), صادر what went out (the negative side, red). */
+    var inAmt = split.pos;
+    var outAmt = split.neg;
     var totals = '<div class="totals">' + ccyChips('debts', rng) +
       '<div class="totrow">' +
       '<div class="tot"><span class="lbl">' + K.t('mine') + '</span>' +
-      '<span class="amt ' + (isCust ? 'green' : 'red') + '">' + K.money(mine, cur) + '</span></div>' +
+      '<span class="amt green">' + K.money(inAmt, cur) + '</span></div>' +
       '<div class="divider"></div>' +
       '<div class="tot"><span class="lbl">' + K.t('onMe') + '</span>' +
-      '<span class="amt ' + (isCust ? 'red' : 'green') + '">' + K.money(onme, cur) + '</span></div></div></div>' +
+      '<span class="amt red">' + K.money(outAmt, cur) + '</span></div></div></div>' +
       (rng ? '<div class="muted" style="text-align:center;font-size:11.5px;margin:-4px 0 10px">' +
         K.t('periodLabel') + ': ' + K.esc(K.rangeLabel()) + '</div>' : '');
     var sec = '<div class="sec"><h2>' + K.t(isCust ? 'customersCount' : 'suppliersCount') +
@@ -2437,8 +2441,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
       } else if (p.created) {
         last = K.since(p.created);
       }
-      var tagLabel = b > 0.004 ? (p.kind === 'customer' ? K.t('mine') : K.t('onMe'))
-        : (b < -0.004 ? (p.kind === 'customer' ? K.t('onMe') : K.t('mine')) : K.t('settled'));
+      var tagLabel = b > 0.004 ? K.t('mine') : (b < -0.004 ? K.t('onMe') : K.t('settled'));
       var cls = K.balCls(b);
       return '<div class="row' + (S.select && S.picked[p.id] ? ' picked' : '') + '" data-act="' +
         (S.select ? 'pick-party' : 'open-party-detail') + '" data-id="' + K.esc(p.id) + '">' +
@@ -2473,9 +2476,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var stateLine = Math.abs(bal) < 0.005
       ? '<div class="state green">' + K.ic('check', 14) + K.t('settled') + '</div>'
       : (hasPay ? '<div class="state muted">' + K.t('remaining') + ': ' + K.money(Math.abs(bal), cur) + '</div>' : '');
-    var balLabel = bal > 0.004
-      ? (p.kind === 'customer' ? K.t('mine') : K.t('onMe'))
-      : (bal < -0.004 ? (p.kind === 'customer' ? K.t('onMe') : K.t('mine')) : K.t('settled'));
+    var balLabel = bal > 0.004 ? K.t('mine') : (bal < -0.004 ? K.t('onMe') : K.t('settled'));
     var balCls = K.balCls(bal);
 
     var card = '<div class="balance-card">' +
@@ -2548,8 +2549,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
       run += (x.type === 'payment' ? -1 : 1) * (Number(x.amount) || 0);
       if (x.id === e.id) { after = run; }
     });
-    var label = pay ? (p && p.kind === 'supplier' ? K.t('mine') : K.t('gave'))
-      : (p && p.kind === 'supplier' ? K.t('onMe') : K.t('took'));
+    var label = pay ? K.t('gave') : K.t('took');
     var body = '<div class="balance-card" style="text-align:center">' +
       '<div class="lbl">' + K.esc(K.when(e.date, e.ts)) + '</div>' +
       '<div class="lbl" style="margin-top:10px">' + K.esc(label) + '</div>' +
@@ -2574,11 +2574,10 @@ input,select,textarea{font-family:inherit;font-size:16px}
   };
 
   /* ---------------- cash book ---------------- */
-  /* the accounts that are on screen right now: tab + collect + range + search */
+  /* the accounts that are on screen right now: tab + range + search */
   K.filteredParties = function () {
     var list = S.data.parties.filter(function (p) {
       if (p.kind !== S.tab || p.archived) { return false; }
-      if (S.collect && K.partyBalance(p) <= 0.004) { return false; }
       if (S.month && S.month !== 'all') {
         var has = K.entriesLive(p.id).some(function (e) { return monthMatches(e.date); });
         if (!has) { return false; }
@@ -3023,9 +3022,28 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var el = document.getElementById(id);
     return el ? el.value : '';
   }
+  /* the currency chosen in the form that is open right now. The hidden #f-cur input is what
+     the form submits, but a WebView can restore that input from its value attribute (the
+     default currency) while the button still shows the currency the user tapped — that is
+     how a JOD account used to be saved as EGP. The visible button and this variable are the
+     source of truth. */
+  var formCcy = '';
+  function formCurrency() {
+    /* The visible button is the truth: it is what the user sees and taps. A hidden input is
+       restored by the WebView from its HTML value (the default currency) and can then disagree
+       with the button — that is how a JOD account used to be saved as EGP. `pick-form-ccy`
+       writes both, so the button always carries the latest choice. */
+    var btn = document.getElementById('f-cur-btn');
+    var shown = btn ? (btn.getAttribute('data-cur') || '') : '';
+    if (shown) { return shown; }
+    var inp = document.getElementById('f-cur');
+    if (inp && inp.value) { return String(inp.value); }
+    return formCcy || S.data.settings.cur || 'EGP';
+  }
   /* white in-app currency dropdown for the add/edit forms */
   function ccyField(sel, kind) {
     var cur = sel || S.data.settings.cur || 'EGP';
+    formCcy = cur;
     var list = K.curList(kind || 'debts');
     if (list.indexOf(cur) < 0) { list = [cur].concat(list); }
     var items = list.map(function (c) {
@@ -3037,7 +3055,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     return '<div class="field"><label>' + K.t('currency') + '</label>' +
       '<div class="dd">' +
       '<input type="hidden" id="f-cur" value="' + K.esc(cur) + '">' +
-      '<button type="button" class="ddbtn" id="f-cur-btn" data-act="toggle-ccy-dd">' +
+      '<button type="button" class="ddbtn" id="f-cur-btn" data-act="toggle-ccy-dd" data-cur="' + K.esc(cur) + '">' +
       '<span class="cs">' + K.esc(K.curSym(cur)) + '</span>' +
       '<span class="nm">' + K.esc(K.curName(cur)) + '</span>' +
       K.ic('chev', 16) + '</button>' +
@@ -3100,7 +3118,6 @@ input,select,textarea{font-family:inherit;font-size:16px}
   A['tab'] = function (el) {
     S.tab = el.getAttribute('data-v');
     S.q = '';
-    S.collect = false;
     K.render();
   };
   A['toggle-hide'] = function () {
@@ -3120,10 +3137,6 @@ input,select,textarea{font-family:inherit;font-size:16px}
   A['set-sort'] = function (el) {
     S.sort = el.getAttribute('data-v') || 'balance';
     K.closeSheet();
-    K.render();
-  };
-  A['toggle-collect'] = function () {
-    S.collect = !S.collect;
     K.render();
   };
 
@@ -3146,10 +3159,12 @@ input,select,textarea{font-family:inherit;font-size:16px}
   };
   A['pick-form-ccy'] = function (el) {
     var v = el.getAttribute('data-v');
+    formCcy = v;
     var inp = document.getElementById('f-cur');
     if (inp) { inp.value = v; }
     var btn = document.getElementById('f-cur-btn');
     if (btn) {
+      btn.setAttribute('data-cur', v);
       var cs = btn.querySelector('.cs'), nm = btn.querySelector('.nm');
       if (cs) { cs.textContent = K.curSym(v); }
       if (nm) { nm.textContent = K.curName(v); }
@@ -3614,7 +3629,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var id = form.getAttribute('data-id');
     var kind = form.getAttribute('data-kind');
     var phone = String(val('f-phone') || '').trim();
-    var cur = val('f-cur') || 'EGP';
+    var cur = formCurrency();
     var note = String(val('f-note') || '').trim();
     /* a second account with the same name in the same list is easy to mix up later */
     var dup = S.data.parties.some(function (p) {
@@ -3780,7 +3795,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
     var amt = K.amountOf(val('f-amount'));
     if (!(amt > 0)) { K.toast(K.t('requiredAmount'), true); return; }
     var date = val('f-date') || K.today();
-    var cur = val('f-cur') || 'EGP';
+    var cur = formCurrency();
     var note = String(val('f-note') || '').trim();
     if (id) {
       var c = K.cashItem(id);
@@ -4054,16 +4069,14 @@ input,select,textarea{font-family:inherit;font-size:16px}
         var c = p.cur || 'EGP';
         var b = K.partyBalance(p);
         tot[c] = (tot[c] || 0) + b;
-        var st = Math.abs(b) <= 0.004 ? K.t('settled')
-          : (((b > 0) === isCust) ? K.t('mine') : K.t('onMe'));
+        var st = Math.abs(b) <= 0.004 ? K.t('settled') : (b > 0 ? K.t('mine') : K.t('onMe'));
         rows.push([p.name, p.phone || '', K.curName(c), K.num(b, c), st]);
       });
       var boxes = [];
       Object.keys(tot).forEach(function (c) {
         if (Math.abs(tot[c]) <= 0.004) { return; }
-        var mineSide = (tot[c] > 0) === isCust;
         boxes.push({
-          label: K.t('totals') + ' ' + c + ' · ' + K.t(mineSide ? 'mine' : 'onMe'),
+          label: K.t('totals') + ' ' + c + ' · ' + K.t(tot[c] > 0 ? 'mine' : 'onMe'),
           value: K.num(Math.abs(tot[c]), c),
           color: K.balCls(tot[c])
         });
@@ -4090,7 +4103,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
         var b = K.partyBalance(p);
         var isC = p.kind === 'customer';
         if (isC) { gCust += b; } else { gSup += b; }
-        var st = Math.abs(b) <= 0.004 ? K.t('settled') : (((b > 0) === isC) ? K.t('mine') : K.t('onMe'));
+        var st = Math.abs(b) <= 0.004 ? K.t('settled') : (b > 0 ? K.t('mine') : K.t('onMe'));
         return [p.name, isC ? K.t('customers') : K.t('suppliers'), K.curName('GOLD'), K.num(b, 'GOLD'), st];
       });
       spec.blocks.push({
@@ -4202,7 +4215,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
         { label: K.t('gave'), value: K.num(tout, cur), color: 'red' },
         { label: K.t('took'), value: K.num(tin, cur), color: 'green' },
         { label: K.t('balance') + ' · ' + K.t(Math.abs(bal) <= 0.004 ? 'settled' :
-          (((bal > 0) === (p.kind === 'customer')) ? 'mine' : 'onMe')),
+          (bal > 0 ? 'mine' : 'onMe')),
           value: K.num(Math.abs(bal), cur),
           color: K.balCls(bal) }
       ]
@@ -4484,7 +4497,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
       });
       var b = K.partyBalance(p);
       var side = Math.abs(b) <= 0.004 ? K.t('settled')
-        : (((b > 0) === (p.kind === 'customer')) ? K.t('mine') : K.t('onMe'));
+        : (b > 0 ? K.t('mine') : K.t('onMe'));
       if (!tot[cur]) { tot[cur] = { gave: 0, took: 0, bal: 0, n: 0 }; }
       tot[cur].gave += gave; tot[cur].took += took; tot[cur].bal += b; tot[cur].n++;
       bal.push([p.name, p.phone || '', p.kind === 'customer' ? K.t('customers') : K.t('suppliers'),
