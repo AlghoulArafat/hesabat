@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-title" content="سجل الحسابات">
 <meta name="format-detection" content="telephone=no">
 <style>
-/* Konnash Personal - design system */
+/* Hesabat Personal - design system */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%}
 body{
@@ -554,7 +554,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 <div id="toast-root"></div>
 <script>
 /* ---- pdf-web.js ---- */
-/* Konnash Personal — a real PDF for the browser build (2.15).
+/* Hesabat Personal — a real PDF for the browser build (2.15).
  *
  * The report the preview shows and this file draws come from the same spec
  * (K.specTx / K.specBalances / K.specCash / K.specStatement), so the PDF carries the
@@ -866,7 +866,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 </script>
 <script>
 /* ---- native-web.js ---- */
-/* Konnash Personal — browser adapter (PWA build).
+/* Hesabat Personal — browser adapter (PWA build).
  *
  * The app talks to Android through window.Native (see MainActivity.java). This file
  * implements the same surface in the browser so the exact same UI and logic run on
@@ -883,15 +883,15 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   'use strict';
 
   /* the UI asks K.APP.web: the browser build must not talk about Drive or "this phone" */
-  window.__KONNASH_WEB = true;
+  window.__HESABAT_WEB = true;
 
   var KEY = {
-    data: 'konnash.data',
-    prev: 'konnash.data.prev',
-    pin: 'konnash.pin',
-    idb: 'konnash.idb',
-    prevAt: 'konnash.prev.at',
-    recovered: 'konnash.recovered'
+    data: 'hesabat.data',
+    prev: 'hesabat.data.prev',
+    pin: 'hesabat.pin',
+    idb: 'hesabat.idb',
+    prevAt: 'hesabat.prev.at',
+    recovered: 'hesabat.recovered'
   };
 
   /* ---------------- SHA-256 (sync, ASCII input) ---------------- */
@@ -964,7 +964,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   function idbOpen() {
     return new Promise(function (resolve, reject) {
       if (!window.indexedDB) { reject(new Error('no idb')); return; }
-      var req = window.indexedDB.open('konnash', 1);
+      var req = window.indexedDB.open('hesabat', 1);
       req.onupgradeneeded = function () {
         try { req.result.createObjectStore('kv'); } catch (e) {}
       };
@@ -993,8 +993,8 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   /* ---------------- dated snapshots (2.14, the same store the APK keeps) ---------------- */
   var SNAP_MAX = 10;
   var SNAP_BYTES = 2 * 1024 * 1024;
-  var SNAP_PREFIX = 'konnash.snap.';
-  var SNAP_INDEX = 'konnash.snaps';
+  var SNAP_PREFIX = 'hesabat.snap.';
+  var SNAP_INDEX = 'hesabat.snaps';
 
   function snapIndex() {
     try {
@@ -1009,9 +1009,9 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     return '' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' +
       pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
   }
-  function snapName(key) { return 'konnash-snap-' + key + '.json'; }
+  function snapName(key) { return 'hesabat-snap-' + key + '.json'; }
   function stampOf(name) {
-    var m = /^konnash-snap-(\d{8}-\d{6}(?:-\d+)?)\.json$/.exec(String(name || ''));
+    var m = /^hesabat-snap-(\d{8}-\d{6}(?:-\d+)?)\.json$/.exec(String(name || ''));
     return m ? m[1] : '';
   }
   /* 2.16: a second save inside the same second gets its own key (…-2, …-3) */
@@ -1049,7 +1049,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var url = window.URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
-    a.download = name || 'konnash';
+    a.download = name || 'hesabat';
     a.rel = 'noopener';
     a.style.position = 'fixed';
     a.style.left = '-9999px';
@@ -1116,7 +1116,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       w.document.open();
       w.document.write(doc);
       w.document.close();
-      try { w.document.title = title || 'Konnash'; } catch (e) {}
+      try { w.document.title = title || 'Hesabat'; } catch (e) {}
       setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 400);
       return true;
     }
@@ -1144,7 +1144,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     }, 60);
   }
 
-  /* a Latin file name with the date: konnash-<report>-<yyyy-mm-dd>.pdf */
+  /* a Latin file name with the date: hesabat-<report>-<yyyy-mm-dd>.pdf */
   function latinPdfName(spec) {
     var ar = (window.K && window.K.T && window.K.T.ar) || {};
     var en = (window.K && window.K.T && window.K.T.en) || {};
@@ -1155,7 +1155,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var d = new Date();
     var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
     var date = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
-    return 'konnash-' + (word || 'report') + '-' + date + '.pdf';
+    return 'hesabat-' + (word || 'report') + '-' + date + '.pdf';
   }
 
   var Native = {
@@ -1214,7 +1214,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     /* ---- backup / restore ---- */
     backup: function (json, name) {
       download(new Blob([String(json || '')], { type: 'application/json' }),
-        name || ('konnash-backup.json'));
+        name || ('hesabat-backup.json'));
       bridge('backup', 'ok');
       return 'started';
     },
@@ -1244,11 +1244,11 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       }
       var pv = lsGet(KEY.prev);
       /* the legacy one-step file carries its own write time, so the sheet can date it */
-      if (pv) { out.push({ n: 'konnash-data.prev.json', t: Number(lsGet(KEY.prevAt)) || 0, z: pv.length }); }
+      if (pv) { out.push({ n: 'hesabat-data.prev.json', t: Number(lsGet(KEY.prevAt)) || 0, z: pv.length }); }
       return JSON.stringify(out);
     },
     readSnap: function (name) {
-      if (name === 'konnash-data.prev.json') { return lsGet(KEY.prev) || ''; }
+      if (name === 'hesabat-data.prev.json') { return lsGet(KEY.prev) || ''; }
       var stamp = stampOf(name);
       return stamp ? (lsGet(SNAP_PREFIX + stamp) || '') : '';
     },
@@ -1299,7 +1299,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       return 'started';
     },
     saveFile: function (base64, name, mime) {
-      download(b64ToBlob(base64, mime), name || 'konnash.bin');
+      download(b64ToBlob(base64, mime), name || 'hesabat.bin');
       bridge('file', 'ok');
       return 'started';
     },
@@ -1312,7 +1312,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     },
 
     toast: function (msg) {
-      try { if (window.console && console.log) { console.log('[konnash]', msg); } } catch (e) {}
+      try { if (window.console && console.log) { console.log('[hesabat]', msg); } } catch (e) {}
     },
 
     /* used by the self-test page only */
@@ -1324,7 +1324,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
    * coming back after LOCK_MS asks for the PIN. Nothing happens for a short trip, while a field
    * has the focus, or while a sheet is open. A reload after a long absence counts too. */
   var LOCK_MS = 30000;
-  var LOCK_KEY = 'konnash.hide.at';
+  var LOCK_KEY = 'hesabat.hide.at';
 
   function busy() {
     var a = document.activeElement;
@@ -1616,7 +1616,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 </script>
 <script>
 /* ---- core.js ---- */
-/* Konnash Personal - core: i18n, state, storage, shell */
+/* Hesabat Personal - core: i18n, state, storage, shell */
 (function () {
   'use strict';
 
@@ -1636,15 +1636,15 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.17',
-    /* true in the browser (PWA) build: native-web.js sets window.__KONNASH_WEB */
+    version: '2.18',
+    /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
     devEn: 'Arafat Alghoul',
     /* filled by local.js in the Android build only; the public web build leaves it empty */
     phone: ''
   };
-  K.APP.web = !!window.__KONNASH_WEB;
+  K.APP.web = !!window.__HESABAT_WEB;
 
   K.T = {
     ar: {
@@ -2002,7 +2002,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   var MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   var MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  /* 2.12: every file the app writes is named after the app, never "konnash" */
+  /* 2.12: every file the app writes is named after the app, never "hesabat" */
   K.fileName = function (word, ext) {
     var clean = String(word || '').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim();
     return K.t('appName') + (clean ? ' ' + clean : '') + ' ' + K.today() + (ext || '');
@@ -2322,7 +2322,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   };
   /* 2.15: the user sees a plain sentence; the technical code goes to the console */
   K.logErr = function (kind, code) {
-    try { if (window.console && console.warn) { console.warn('[konnash] ' + kind + ': ' + code); } } catch (e) {}
+    try { if (window.console && console.warn) { console.warn('[hesabat] ' + kind + ': ' + code); } } catch (e) {}
   };
   K.persist = function () {
     if (!K.N) { return 'ok'; }
@@ -2646,7 +2646,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     S.lang = S.data.settings.lang || 'ar';
     S.locked = K.N ? (K.N.hasPin() === '1') : false;
     S.ccy = S.data.settings.cur || 'EGP';
-    var test = window.__KONNASH_TEST;
+    var test = window.__HESABAT_TEST;
     if (test) {
       if (test.data) { S.data = K.normalize(test.data); S.lang = S.data.settings.lang || 'ar'; }
       if (test.view) { S.view = test.view; }
@@ -2822,7 +2822,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 </script>
 <script>
 /* ---- views.js ---- */
-/* Konnash Personal - views */
+/* Hesabat Personal - views */
 (function () {
   'use strict';
   var K = window.K, S = K.S;
@@ -3607,7 +3607,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 </script>
 <script>
 /* ---- actions.js ---- */
-/* Konnash Personal - actions, forms, bridge callbacks */
+/* Hesabat Personal - actions, forms, bridge callbacks */
 (function () {
   'use strict';
   var K = window.K, S = K.S;
@@ -4506,7 +4506,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* ---------- backup / restore ---------- */
   K.envelope = function () {
-    return JSON.stringify({ app: 'konnash-personal', v: 3, exported: new Date().toISOString(), data: S.data });
+    return JSON.stringify({ app: 'hesabat-personal', v: 3, exported: new Date().toISOString(), data: S.data });
   };
   A['backup'] = function () {
     if (!K.N) { K.toast('no native', true); return; }
@@ -4533,7 +4533,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     try { return JSON.stringify(K.normalize(a)) === JSON.stringify(K.normalize(b)); } catch (e) { return false; }
   }
   function snapDate(name, ts) {
-    var m = /konnash-snap-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(name || '');
+    var m = /hesabat-snap-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(name || '');
     if (m) { return K.fmtDate(m[1] + '-' + m[2] + '-' + m[3]) + ' · ' + m[4] + ':' + m[5] + ':' + m[6]; }
     if (ts) {
       var d = new Date(Number(ts));
@@ -4633,7 +4633,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       var parsed = null;
       try { parsed = JSON.parse(raw); } catch (e2) { parsed = null; }
       var data = null;
-      if (parsed && parsed.app === 'konnash-personal' && parsed.data) { data = parsed.data; }
+      if (parsed && parsed.app === 'hesabat-personal' && parsed.data) { data = parsed.data; }
       else if (parsed && parsed.parties && parsed.entries) { data = parsed; }
       if (!data) { K.toast(K.t('restoreFailed'), true); return; }
       var wasSame = sameData(data, S.data);
@@ -4663,7 +4663,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 </script>
 <script>
 /* ---- reports.js ---- */
-/* Konnash Personal - report specs, preview, PDF and Excel export */
+/* Hesabat Personal - report specs, preview, PDF and Excel export */
 (function () {
   'use strict';
   var K = window.K, S = K.S;

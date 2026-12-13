@@ -1,6 +1,6 @@
-/* Konnash Personal - flat build service worker.
+/* Hesabat Personal - flat build service worker.
    Everything lives in index.html, so the shell is one file. Bump CACHE when the page changes. */
-var CACHE = 'konnash-flat-2.17-1';
+var CACHE = 'hesabat-flat-2.18-1';
 var FILES = ['./', './index.html', './manifest.webmanifest'];
 
 self.addEventListener('install', function (e) {

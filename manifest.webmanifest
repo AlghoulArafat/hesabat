@@ -4,6 +4,7 @@
   "description": "دفتر ديون وصندوق شخصي يعمل بدون إنترنت. البيانات على جهازك فقط.",
   "lang": "ar",
   "dir": "rtl",
+  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
