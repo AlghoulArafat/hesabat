@@ -41,8 +41,10 @@ input,select,textarea{font-family:inherit;font-size:16px}
   display:flex;align-items:center;gap:10px;
   border-bottom:1px solid #e6eefa;
 }
-.topbar .who{flex:1;min-width:0;display:flex;align-items:center;gap:8px;justify-content:flex-start}
-.topbar .who .txt{min-width:0}
+.topbar .who{flex:1;min-width:0;display:flex;align-items:center;gap:8px;justify-content:flex-start;overflow:hidden}
+.topbar .who .txt{min-width:0;flex:1 1 auto}
+/* 2.27: a long title shrinks instead of being cut mid-word */
+.topbar h1{font-size:clamp(14px, 4.1vw, 16px)}
 .topbar h1{font-size:16px;margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#152238}
 .topbar .sub{display:block;font-size:11.5px;color:#6b7f9b;font-weight:400;margin-top:1px}
 .topbar .shop{width:34px;height:34px;border-radius:11px;background:#e8f0fe;color:#1a73e8;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
@@ -60,8 +62,11 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .content.withbar{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
 
 /* ---------- tabs ---------- */
-.tabs{display:flex;gap:18px;padding:0 4px 2px;background:#fff;box-shadow:0 1px 0 #e6eefa}
-.tabs button{background:none;border:0;padding:10px 2px 9px;font-weight:700;font-size:14.5px;color:#7c8dab;position:relative}
+/* 2.27: the tabs never clip - the gaps and the type shrink before anything is cut */
+.tabs{display:flex;gap:clamp(8px, 3vw, 18px);padding:0 4px 2px;background:#fff;box-shadow:0 1px 0 #e6eefa;
+  overflow:visible;flex-wrap:nowrap;min-width:0}
+.tabs button{background:none;border:0;padding:10px 2px 9px;font-weight:700;font-size:clamp(12.5px, 3.5vw, 14.5px);
+  color:#7c8dab;position:relative;white-space:nowrap;min-width:0}
 .tabs button.on{color:#1a73e8}
 .tabs button.on:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:#1a73e8}
 
@@ -94,6 +99,21 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .totals .lbl{font-size:12px;color:#7c8dab;display:block;margin-bottom:3px;white-space:nowrap}
 .totals .amt{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.3px;display:block}
 .totals .extra{font-size:11px;color:#8fa0bd;margin-top:3px;font-variant-numeric:tabular-nums}
+/* 2.27: the remaining balance sits inside the cash card */
+.totals .cashbal{border-top:1px solid #e6eefa;margin-top:10px;padding-top:8px;text-align:center}
+.totals .cashbal .lbl{display:inline;font-size:12px;color:#7c8dab;margin:0 4px 0 0}
+.totals .cashbal .amt{display:inline;font-size:17px}
+/* 2.27: the totals page card - in, out, and what is left - and it holds big numbers */
+.sumcard .sum3{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sumcard .sumbox{min-width:0;padding:2px 6px}
+.sumcard .sumbox:first-child{border-inline-end:1px solid #e6eefa}
+.sumcard .sumrest{border-top:1px solid #e6eefa;margin-top:10px;padding-top:8px;text-align:center}
+.sumcard .sumrest .lbl{display:block;font-size:12px;color:#7c8dab;margin-bottom:2px}
+.sumcard .sumline{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:12.5px;margin-top:5px;min-width:0}
+.sumcard .sumline .cname{color:#8fa0bd;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.sumcard .sumline .amt{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sumcard .sumrest .sumline{justify-content:center;gap:8px}
+.sumcard .sumrest .sumline .cname{max-width:45%}
 .green{color:#2e9e4f}
 .red{color:#e5484d}
 .blue{color:#1a73e8}
@@ -110,6 +130,11 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
 /* ---------- section head ---------- */
 .sec{display:flex;align-items:center;justify-content:space-between;margin:14px 4px 8px}
+/* 2.27: the section row (name + count + select all) parks right under the search row */
+.sec.stick{position:sticky;top:calc(var(--topbar-h, 56px) + var(--totals-h, 0px) + var(--toolbar-h, 0px));
+  z-index:15;background:#eef3fb;margin:0 4px 6px;padding:4px 0;box-shadow:0 -10px 0 0 #eef3fb}
+/* the seam above the section row is painted over, so no list row can show through */
+.sec.stick:before{content:"";position:absolute;left:-14px;right:-14px;top:-16px;height:16px;background:#eef3fb}
 .sec h2{font-size:14px;margin:0;font-weight:800;color:#152238}
 .sec h2 span{color:#8fa0bd;font-weight:700}
 
@@ -1665,7 +1690,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.26',
+    version: '2.27',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -2689,6 +2714,9 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var tbox = app.querySelector('#totals-box') || app.querySelector('#sum-totals') ||
       app.querySelector('#cash-totals') || app.querySelector('.totals');
     document.documentElement.style.setProperty('--totals-h', tbox ? tbox.offsetHeight + 'px' : '0px');
+    /* 2.27: the search row's own height, so the section row can pin right under it */
+    var tbar = app.querySelector('.toolbar');
+    document.documentElement.style.setProperty('--toolbar-h', tbar ? tbar.offsetHeight + 'px' : '0px');
     if (v.after) { v.after(); }
     /* 2.22: a re-render drops the focused field - bring the bars back if the keyboard went */
     if (K.kbRefresh) { K.kbRefresh(); }
@@ -3214,7 +3242,8 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       '</div>';
     var pills = '';
     var totals = K.debtsTotals();
-    var sec = '<div class="sec"><h2>' + K.t(isCust ? 'customersCount' : 'suppliersCount') +
+    /* 2.27: the section row sits under the search box and stays there with it */
+    var sec = '<div class="sec stick"><h2>' + K.t(isCust ? 'customersCount' : 'suppliersCount') +
       ' <span>(' + count + ')</span></h2>' +
       (S.select ? selAllBtn(K.visiblePartyIds()) +
         '<button class="tinybtn" data-act="cancel-select">' + K.t('cancelSelect') + '</button>' : '') +
@@ -3244,7 +3273,8 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
         '<button class="circle addtop" data-act="open-party" data-kind="' + S.tab + '" aria-label="' +
         K.esc(K.t(isCust ? 'addCustomer' : 'addSupplier')) + '">' + K.ic('plus', 18) + '</button>'),
       tabs: tabs,
-      body: '<div id="totals-box">' + totals + '</div>' + pills + sec + toolbar +
+      /* 2.27: card, then the search row, then the section row - both pinned under the card */
+      body: '<div id="totals-box">' + totals + '</div>' + pills + toolbar + sec +
         '<div id="list-body">' + K.listBody() + '</div>',
       nav: 'debts',
       actionbar: S.select
@@ -3538,19 +3568,20 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   K.views.cash = function () {
     var cur = K.ccyActive('cash');
     var t = cashTotalsFor(cur);
+    /* 2.27: the remaining balance lives inside the same white card, pinned with it */
     var totals = '<div class="totals">' + ccyChips('cash') +
       '<div class="totrow">' +
       '<div class="tot"><span class="lbl">' + K.t('income') + '</span>' +
       '<span class="amt green">' + K.money(t.in, cur) + '</span></div>' +
       '<div class="divider"></div>' +
       '<div class="tot"><span class="lbl">' + K.t('expense') + '</span>' +
-      '<span class="amt red">' + K.money(t.out, cur) + '</span></div></div></div>';
+      '<span class="amt red">' + K.money(t.out, cur) + '</span></div></div>' +
+      '<div class="cashbal"><span class="lbl">' + K.t('balance') + '</span>' +
+      '<span class="amt ' + ((t.in - t.out) >= 0 ? 'green' : 'red') + '">' +
+      K.money(t.in - t.out, cur) + '</span></div></div>';
     /* 2.26: the cash card is pinned the same way as the accounts card */
     totals = '<div id="cash-totals">' + totals + '</div>';
-    var balance = '<div style="text-align:center;margin:-2px 0 10px">' +
-      '<span class="muted" style="font-size:12.5px">' + K.t('balance') + ' </span>' +
-      '<span style="font-weight:800;font-size:15px" class="' + ((t.in - t.out) >= 0 ? 'green' : 'red') + '">' +
-      K.money(t.in - t.out, cur) + '</span></div>';
+    var balance = '';
     var toolbar = '<div class="toolbar">' +
       '<div class="searchbox">' + K.ic('search', 17) +
       '<input data-act="search-cash" type="text" placeholder="' + K.esc(K.t('searchCashPh')) + '" value="' + K.esc(S.cq) + '">' +
@@ -3564,7 +3595,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       '</div>';
     /* the counter is the number of rows under it: currency + range + search */
     var open = K.visibleCashIds().length;
-    var sec = '<div class="sec"><h2>' + K.t('txs') + ' (' + K.esc(K.curSym(cur)) + ') <span>(' + open + ')</span></h2>' +
+    var sec = '<div class="sec stick"><h2>' + K.t('txs') + ' (' + K.esc(K.curSym(cur)) + ') <span>(' + open + ')</span></h2>' +
       (S.select ? selAllBtn(K.visibleCashIds()) : '') +
       (S.select ? '<button class="tinybtn" data-act="cancel-select">' + K.t('cancelSelect') + '</button>' : '') +
       '</div>';
@@ -3811,7 +3842,13 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
         c.code + '">' + K.esc(S.lang === 'ar' ? c.ar : c.en) + '</button>';
     }).join('') + '</div>';
 
-    var body = '<div class="card"><h3>' + K.t('storeName') + '</h3>' +
+    /* 2.27: on the web the refresh row comes first, before anything else */
+    var body = (K.APP.web ? '<div class="card"><div class="setrow" data-act="reload-page">' +
+      '<span class="ic">' + K.ic('undo', 18) + '</span>' +
+      '<div class="t"><div class="n">' + K.t('reloadPage') + '</div>' +
+      '<div class="d">' + K.t('reloadPageHint') + '</div></div>' +
+      '<span class="v">' + K.ic('back', 16) + '</span></div></div>' : '') +
+      '<div class="card"><h3>' + K.t('storeName') + '</h3>' +
       '<div class="setrow" data-act="edit-store">' +
       '<span class="ic">' + K.ic('shop', 18) + '</span>' +
       '<div class="t"><div class="n">' + K.esc(K.storeName()) + '</div><div class="d">' + K.t('edit') + '</div></div>' +
@@ -3849,12 +3886,6 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
           '<span class="ic">' + K.ic('undo', 18) + '</span>' +
           '<div class="t"><div class="n">' + K.t('restorePrev') + '</div></div></div>'
         : '') + '</div>' +
-      (K.APP.web ? '<div class="card"><h3>' + K.t('reloadPage') + '</h3>' +
-        '<div class="setrow" data-act="reload-page">' +
-        '<span class="ic">' + K.ic('undo', 18) + '</span>' +
-        '<div class="t"><div class="n">' + K.t('reloadPage') + '</div>' +
-        '<div class="d">' + K.t('reloadPageHint') + '</div></div>' +
-        '<span class="v">' + K.ic('back', 16) + '</span></div></div>' : '') +
       '<div class="card"><h3>' + K.t('about') + '</h3>' +
       '<div class="kv"><span class="k">' + K.t('appName') + '</span><span class="v">' + K.t('version') + ' ' + K.esc(K.APP.version) + '</span></div>' +
       '<div class="kv"><span class="k">' + K.t('developer') + '</span><span class="v" id="dev-name">' +
@@ -3869,9 +3900,10 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       (K.APP.phone ? ' \u00B7 <bdi dir="ltr">' + K.esc(K.APP.phone) + '</bdi>' : '') + '</div></div>';
 
     return {
-      top: '<div class="who"><div class="txt"><h1>' + K.t('settings') + '</h1>' +
-        '<span class="sub">' + K.t(K.APP.web ? 'dataBrowser' : 'dataLocal') + '</span></div>' +
-        '<span class="shop">' + K.ic('gear', 19) + '</span></div>',
+      /* 2.27: the gear leads the header, on the right of the word */
+      top: '<div class="who"><span class="shop">' + K.ic('gear', 19) + '</span>' +
+        '<div class="txt"><h1>' + K.t('settings') + '</h1>' +
+        '<span class="sub">' + K.t(K.APP.web ? 'dataBrowser' : 'dataLocal') + '</span></div></div>',
       body: body,
       nav: 'settings'
     };
@@ -3911,18 +3943,29 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var shown = q ? all.filter(function (p) { return String(p.name).toLowerCase().indexOf(q) >= 0; }) : all;
     var split = K.kindSplit(S.tab, null, shown);
     var curs = Object.keys(split).sort(function (a, b) { return K.curOrder(a) - K.curOrder(b); });
-    function lines(key, cls) {
+    function lines(key, cls, sign) {
       if (!curs.length) { return '<div class="muted">\u2014</div>'; }
       return curs.map(function (c) {
+        var v = (split[c][key] || 0) * (sign || 1);
         return '<div class="sumline"><span class="cname">' + K.esc(K.curName(c)) + '</span>' +
-          '<span class="amt ' + cls + '">' + K.money(split[c][key] || 0, c) + '</span></div>';
+          '<span class="amt ' + cls + '">' + K.money(v, c) + '</span></div>';
       }).join('');
     }
-    return '<div class="totals"><div class="totrow">' +
-      '<div class="tot"><span class="lbl">' + K.t('mine') + '</span>' + lines('pos', 'green') + '</div>' +
-      '<div class="divider"></div>' +
-      '<div class="tot"><span class="lbl">' + K.t('onMe') + '</span>' + lines('neg', 'red') + '</div>' +
-      '</div></div>';
+    function restLines() {
+      if (!curs.length) { return '<div class="muted">\u2014</div>'; }
+      return curs.map(function (c) {
+        var v = (split[c].pos || 0) - (split[c].neg || 0);
+        return '<div class="sumline"><span class="cname">' + K.esc(K.curName(c)) + '</span>' +
+          '<span class="amt ' + (v >= 0 ? 'green' : 'red') + '">' + K.money(v, c) + '</span></div>';
+      }).join('');
+    }
+    /* 2.27: in, out, and what is left - the same accounts, three readings */
+    return '<div class="totals sumcard">' +
+      '<div class="sum3">' +
+      '<div class="sumbox"><span class="lbl">' + K.t('mine') + '</span>' + lines('pos', 'green') + '</div>' +
+      '<div class="sumbox"><span class="lbl">' + K.t('onMe') + '</span>' + lines('neg', 'red') + '</div>' +
+      '</div>' +
+      '<div class="sumrest"><span class="lbl">' + K.t('remaining') + '</span>' + restLines() + '</div></div>';
   };
 
   K.views.summary = function () {
