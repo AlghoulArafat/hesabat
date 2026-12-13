@@ -673,6 +673,52 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     }).catch(function () { return ''; });
   }
 
+  /* ---------------- dated snapshots (2.14, the same store the APK keeps) ---------------- */
+  var SNAP_MAX = 10;
+  var SNAP_BYTES = 2 * 1024 * 1024;
+  var SNAP_PREFIX = 'konnash.snap.';
+  var SNAP_INDEX = 'konnash.snaps';
+
+  function snapIndex() {
+    try {
+      var a = JSON.parse(lsGet(SNAP_INDEX) || '[]');
+      return Object.prototype.toString.call(a) === '[object Array]' ? a : [];
+    } catch (e) { return []; }
+  }
+  function snapIndexSave(list) { lsSet(SNAP_INDEX, JSON.stringify(list)); }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function stampNow() {
+    var d = new Date();
+    return '' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' +
+      pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds());
+  }
+  function snapName(stamp) { return 'konnash-snap-' + stamp + '.json'; }
+  function stampOf(name) {
+    var m = /^konnash-snap-(\d{8}-\d{6})\.json$/.exec(String(name || ''));
+    return m ? m[1] : '';
+  }
+  function snapSize(list) {
+    var total = 0;
+    for (var i = 0; i < list.length; i++) { total += (lsGet(SNAP_PREFIX + list[i]) || '').length; }
+    return total;
+  }
+  function writeSnapshot(text) {
+    if (!text || text.length < 3) { return; }
+    var list = snapIndex();
+    if (list.length && lsGet(SNAP_PREFIX + list[list.length - 1]) === text) { return; }
+    var stamp = stampNow();
+    if (list.indexOf(stamp) >= 0) { return; }
+    if (!lsSet(SNAP_PREFIX + stamp, text)) { return; }        /* out of room: keep what we have */
+    list.push(stamp);
+    var total = snapSize(list);
+    while (list.length > SNAP_MAX || (total > SNAP_BYTES && list.length > 1)) {
+      var drop = list.shift();
+      total -= (lsGet(SNAP_PREFIX + drop) || '').length;
+      lsDel(SNAP_PREFIX + drop);
+    }
+    snapIndexSave(list);
+  }
+
   /* ---------------- downloads ---------------- */
   function download(blob, name) {
     var url = window.URL.createObjectURL(blob);
@@ -783,7 +829,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     saveData: function (json) {
       var prev = lsGet(KEY.data);
       var ok = lsSet(KEY.data, json);
-      if (prev) { lsSet(KEY.prev, prev); }
+      if (prev) { lsSet(KEY.prev, prev); writeSnapshot(prev); }
       if (ok) {
         lsSet(KEY.idb, '0');
       } else {
@@ -849,6 +895,34 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       pendingRestore = '';
       return t;
     },
+    /* 2.14: the snapshot surface the UI expects, same shape as MainActivity.java */
+    snaps: function () {
+      var list = snapIndex(), out = [];
+      for (var i = list.length - 1; i >= 0; i--) {
+        var text = lsGet(SNAP_PREFIX + list[i]) || '';
+        if (!text) { continue; }
+        out.push({ n: snapName(list[i]), t: 0, z: text.length });
+      }
+      var pv = lsGet(KEY.prev);
+      if (pv) { out.push({ n: 'konnash-data.prev.json', t: 0, z: pv.length }); }
+      return JSON.stringify(out);
+    },
+    readSnap: function (name) {
+      if (name === 'konnash-data.prev.json') { return lsGet(KEY.prev) || ''; }
+      var stamp = stampOf(name);
+      return stamp ? (lsGet(SNAP_PREFIX + stamp) || '') : '';
+    },
+    restoreSnap: function (name) {
+      var text = Native.readSnap(name);
+      if (!text) { return 'err:not found'; }
+      try { JSON.parse(text); } catch (e) { return 'err:bad json'; }
+      var cur = lsGet(KEY.data) || '';
+      if (cur) { lsSet(KEY.prev, cur); }
+      if (!lsSet(KEY.data, text)) { return 'err:quota'; }
+      if ((lsGet(KEY.data) || '') !== text) { return 'err:verify'; }
+      return 'ok';
+    },
+
     hasPrev: function () { return lsGet(KEY.prev) ? '1' : '0'; },
     restorePrev: function () {
       var p = lsGet(KEY.prev);
@@ -1167,7 +1241,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.13',
+    version: '2.14',
     /* true in the browser (PWA) build: native-web.js sets window.__KONNASH_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -3042,9 +3116,12 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       '<div class="setrow" data-act="restore">' +
       '<span class="ic">' + K.ic('download', 18) + '</span>' +
       '<div class="t"><div class="n">' + K.t('restore') + '</div></div></div>' +
-      '<div class="setrow" data-act="restore-prev">' +
-      '<span class="ic">' + K.ic('undo', 18) + '</span>' +
-      '<div class="t"><div class="n">' + K.t('restorePrev') + '</div></div></div></div>' +
+      /* 2.14: no dead buttons - the row only shows where the platform keeps snapshots */
+      (K.N && K.N.snaps
+        ? '<div class="setrow" data-act="restore-prev">' +
+          '<span class="ic">' + K.ic('undo', 18) + '</span>' +
+          '<div class="t"><div class="n">' + K.t('restorePrev') + '</div></div></div>'
+        : '') + '</div>' +
       '<div class="card"><h3>' + K.t('about') + '</h3>' +
       '<div class="kv"><span class="k">' + K.t('appName') + '</span><span class="v">' + K.t('version') + ' ' + K.esc(K.APP.version) + '</span></div>' +
       '<div class="kv"><span class="k">' + K.t('developer') + '</span><span class="v" id="dev-name">' +
