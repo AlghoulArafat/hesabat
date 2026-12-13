@@ -540,7 +540,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 }
 .searchbox .xbtn.hide{display:none}
 /* while the keyboard is up the bottom bar and the add button stay behind it */
-body.kbd .nav,body.kbd .fab{display:none !important}
+body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
 </style>
 </head>
@@ -1167,7 +1167,7 @@ body.kbd .nav,body.kbd .fab{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.12',
+    version: '2.13',
     /* true in the browser (PWA) build: native-web.js sets window.__KONNASH_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -1223,6 +1223,12 @@ body.kbd .nav,body.kbd .fab{display:none !important}
       backupDone: 'تم حفظ النسخة الاحتياطية', backupCancel: 'أُلغيت العملية',
       restoreDone: 'تم استرجاع البيانات', restoreFailed: 'الملف غير صالح أو غير مقروء',
       restorePrevDone: 'تم استرجاع النسخة السابقة', noPrev: 'لا توجد نسخة سابقة',
+      restorePrevTitle: 'استرجاع النسخة السابقة',
+      restorePrevText: 'النسخة المحفوظة: {d}\nفيها حسابات: {p} · حركات: {e}. هيتم استبدال البيانات الحالية بيها. تحب تكمل؟',
+      restorePrevYes: 'استرجع النسخة',
+      restoreDoneN: 'تم استرجاع البيانات — حسابات: {p} · حركات: {e}',
+      restoreSame: 'النسخة مطابقة للبيانات الحالية — مفيش حاجة اتغيرت',
+      prevLabel: 'آخر حفظ',
       about: 'عن التطبيق', aboutText: 'دفتر ديون وصندوق شخصي. البيانات على هاتفك فقط، ويعمل بدون إنترنت.',
       developer: 'المطور', developedBy: 'طُوّر بواسطة عرفات الغول', divByZero: 'مش ممكن القسمة على صفر',
       mobile: 'موبايل', tapToCall: 'اضغط للاتصال',
@@ -1335,6 +1341,12 @@ body.kbd .nav,body.kbd .fab{display:none !important}
       backupDone: 'Backup saved', backupCancel: 'Cancelled',
       restoreDone: 'Data restored', restoreFailed: 'File is not valid or unreadable',
       restorePrevDone: 'Previous version restored', noPrev: 'No previous version',
+      restorePrevTitle: 'Restore previous version',
+      restorePrevText: 'Snapshot: {d}\nIt holds accounts: {p} · movements: {e}. The current data will be replaced. Continue?',
+      restorePrevYes: 'Restore it',
+      restoreDoneN: 'Data restored - accounts: {p} · movements: {e}',
+      restoreSame: 'That snapshot matches the current data - nothing changed',
+      prevLabel: 'last save',
       about: 'About', aboutText: 'A personal debts and cash book. Data stays on your phone and it works offline.',
       developer: 'Developer', developedBy: 'Developed by Arafat Alghoul', divByZero: 'Cannot divide by zero',
       mobile: 'Mobile', tapToCall: 'Tap to call',
@@ -2263,6 +2275,21 @@ body.kbd .nav,body.kbd .fab{display:none !important}
       var a = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-act') : '';
       if (a === 'search' || a === 'search-cash') { kbd(false); }
     });
+    /* 2.13: closing the keyboard also leaves the search box, so the hidden bars come back.
+       The typed text stays and the list stays filtered - only the focus goes. */
+    var vvBase = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
+    function vvH() { return window.visualViewport ? window.visualViewport.height : window.innerHeight; }
+    function onVvResize() {
+      var h = vvH();
+      if (h > vvBase) { vvBase = h; return; }
+      if (h < vvBase - 40) { return; }          /* the keyboard is still up */
+      var a = document.activeElement;
+      var act = a && a.getAttribute ? a.getAttribute('data-act') : '';
+      if (act === 'search' || act === 'search-cash') { a.blur(); }
+    }
+    K.kbdClose = onVvResize;
+    if (window.visualViewport) { window.visualViewport.addEventListener('resize', onVvResize); }
+    window.addEventListener('resize', onVvResize);
     var tStart = null;
     document.addEventListener('touchstart', function (ev) {
       tStart = (ev.touches.length === 1) ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null;
@@ -3988,17 +4015,63 @@ body.kbd .nav,body.kbd .fab{display:none !important}
       if (res !== 'started') { K.toast('error: ' + res, true); }
     });
   };
-  A['restore-prev'] = function () {
-    if (!K.N) { return; }
-    if (K.N.hasPrev() !== '1') { K.toast(K.t('noPrev'), true); return; }
-    if (K.N.restorePrev() === 'ok') {
-      S.data = K.load();
-      S.lang = S.data.settings.lang || 'ar';
-      K.render();
-      K.toast(K.t('restorePrevDone'));
-    } else {
-      K.toast(K.t('restoreFailed'), true);
+  /* 2.13: what a restore actually brings back, said plainly */
+  function counts(d) {
+    d = d || {};
+    return {
+      p: (d.parties || []).length,
+      e: (d.entries || []).length,
+      c: (d.cash || []).length
+    };
+  }
+  function sameData(a, b) {
+    try { return JSON.stringify(K.normalize(a)) === JSON.stringify(K.normalize(b)); } catch (e) { return false; }
+  }
+  function snapDate(name, ts) {
+    var m = /konnash-snap-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/.exec(name || '');
+    if (m) { return K.fmtDate(m[1] + '-' + m[2] + '-' + m[3]) + ' · ' + m[4] + ':' + m[5]; }
+    if (ts) {
+      var d = new Date(Number(ts));
+      var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+      return K.fmtDate(d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate())) +
+        ' · ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
     }
+    return K.t('prevLabel');
+  }
+  function restoreReport(data, wasSame) {
+    if (wasSame) { K.toast(K.t('restoreSame')); return; }
+    var c = counts(data);
+    K.toast(K.t('restoreDoneN', { p: c.p, e: c.e }));
+  }
+
+  A['restore-prev'] = function () {
+    if (!K.N || !K.N.snaps) { return; }
+    var list = [];
+    try { list = JSON.parse(K.N.snaps() || '[]'); } catch (e) { list = []; }
+    if (!list.length) { K.toast(K.t('noPrev'), true); return; }
+    var snap = list[0];
+    var raw = '';
+    try { raw = K.N.readSnap(snap.n); } catch (e2) { raw = ''; }
+    var parsed = null;
+    try { parsed = JSON.parse(raw); } catch (e3) { parsed = null; }
+    var data = (parsed && parsed.data) ? parsed.data : parsed;
+    if (!data || !data.parties) { K.toast(K.t('restoreFailed'), true); return; }
+    var c = counts(data);
+    confirmSheet(K.t('restorePrevTitle'),
+      K.t('restorePrevText', { d: snapDate(snap.n, snap.t), p: c.p, e: c.e }),
+      K.t('restorePrevYes'), function () {
+        var res = '';
+        try { res = K.N.restoreSnap(snap.n); } catch (e4) { res = 'err:' + (e4 && e4.message); }
+        if (res !== 'ok') {
+          K.toast(K.t('restoreFailed') + ' (' + String(res).replace(/^err:/, '') + ')', true);
+          return;
+        }
+        var wasSame = sameData(data, S.data);
+        S.data = K.load();
+        S.lang = S.data.settings.lang || 'ar';
+        K.render();
+        restoreReport(data, wasSame);
+      });
   };
 
   K.onBridge = function (kind, payload) {
@@ -4008,7 +4081,12 @@ body.kbd .nav,body.kbd .fab{display:none !important}
       else if (payload === 'cancel') { K.toast(K.t('backupCancel')); }
       else { K.toast(K.t('restoreFailed') + ' (' + payload + ')', true); }
     } else if (kind === 'restore') {
-      if (payload !== 'ok') { K.toast(payload === 'cancel' ? K.t('backupCancel') : K.t('restoreFailed'), true); return; }
+      if (payload !== 'ok') {
+        if (payload === 'cancel') { K.toast(K.t('backupCancel')); return; }
+        /* 2.13: the native reason is passed through, so a picker failure is not "invalid file" */
+        K.toast(K.t('restoreFailed') + ' (' + String(payload).replace(/^error:/, '') + ')', true);
+        return;
+      }
       var raw = '';
       try { raw = K.N.takeRestore(); } catch (e) { raw = ''; }
       var parsed = null;
@@ -4017,10 +4095,18 @@ body.kbd .nav,body.kbd .fab{display:none !important}
       if (parsed && parsed.app === 'konnash-personal' && parsed.data) { data = parsed.data; }
       else if (parsed && parsed.parties && parsed.entries) { data = parsed; }
       if (!data) { K.toast(K.t('restoreFailed'), true); return; }
-      S.data = K.normalize(data);
+      var wasSame = sameData(data, S.data);
+      var back = K.normalize(data);
+      S.data = back;
       S.lang = S.data.settings.lang || 'ar';
-      K.persist(); K.render();
-      K.toast(K.t('restoreDone'));
+      K.persist();
+      /* 2.13: read the file back before claiming anything */
+      var onDisk = null;
+      try { onDisk = K.N && K.N.loadData ? K.N.loadData() : null; } catch (e5) { onDisk = null; }
+      var wrote = !onDisk || sameData(JSON.parse(onDisk), back);
+      K.render();
+      if (!wrote) { K.toast(K.t('restoreFailed') + ' (write)', true); return; }
+      restoreReport(back, wasSame);
     } else if (kind === 'pdf') {
       if (payload === 'ok') { K.toast(K.t('backupDone')); }
       else if (payload === 'cancel') { K.toast(K.t('backupCancel')); }
