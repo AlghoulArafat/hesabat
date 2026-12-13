@@ -41,11 +41,11 @@ input,select,textarea{font-family:inherit;font-size:16px}
   display:flex;align-items:center;gap:10px;
   border-bottom:1px solid #e6eefa;
 }
-.topbar .who{flex:1;min-width:0;display:flex;align-items:center;gap:8px;justify-content:flex-start;overflow:hidden}
+.topbar .who{flex:1;min-width:0;display:flex;align-items:center;gap:8px;justify-content:flex-start}
 .topbar .who .txt{min-width:0;flex:1 1 auto}
-/* 2.27: a long title shrinks instead of being cut mid-word */
-.topbar h1{font-size:clamp(14px, 4.1vw, 16px)}
-.topbar h1{font-size:16px;margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#152238}
+/* 2.28: a long title shrinks and wraps instead of being cut - nothing is ellipsised */
+.topbar h1{font-size:clamp(11px,3.7vw,16px);margin:0;font-weight:700;white-space:normal;
+  overflow:visible;text-overflow:clip;overflow-wrap:break-word;line-height:1.25;color:#152238}
 .topbar .sub{display:block;font-size:11.5px;color:#6b7f9b;font-weight:400;margin-top:1px}
 .topbar .shop{width:34px;height:34px;border-radius:11px;background:#e8f0fe;color:#1a73e8;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .circle{
@@ -97,7 +97,10 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .totals .tot{flex:1;text-align:center;min-width:0}
 .totals .divider{width:1px;background:#e6eefa;margin:2px 6px}
 .totals .lbl{font-size:12px;color:#7c8dab;display:block;margin-bottom:3px;white-space:nowrap}
-.totals .amt{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.3px;display:block}
+/* 2.28: a big amount keeps its currency symbol on the same line and shrinks a little
+   instead of splitting the symbol onto a line of its own */
+.totals .amt{font-size:clamp(14px,4.8vw,19px);font-weight:800;font-variant-numeric:tabular-nums;
+  letter-spacing:-.3px;display:block;white-space:nowrap}
 .totals .extra{font-size:11px;color:#8fa0bd;margin-top:3px;font-variant-numeric:tabular-nums}
 /* 2.27: the remaining balance sits inside the cash card */
 .totals .cashbal{border-top:1px solid #e6eefa;margin-top:10px;padding-top:8px;text-align:center}
@@ -109,11 +112,16 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .sumcard .sumbox:first-child{border-inline-end:1px solid #e6eefa}
 .sumcard .sumrest{border-top:1px solid #e6eefa;margin-top:10px;padding-top:8px;text-align:center}
 .sumcard .sumrest .lbl{display:block;font-size:12px;color:#7c8dab;margin-bottom:2px}
-.sumcard .sumline{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:12.5px;margin-top:5px;min-width:0}
-.sumcard .sumline .cname{color:#8fa0bd;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.sumcard .sumline .amt{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-.sumcard .sumrest .sumline{justify-content:center;gap:8px}
-.sumcard .sumrest .sumline .cname{max-width:45%}
+/* 2.28: the currency name is never cut - the line wraps and the amount takes the next
+   line (or shrinks a little) instead of squeezing the name into an ellipsis */
+.sumcard .sumline{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;
+  gap:1px 6px;font-size:12.5px;margin-top:5px;min-width:0}
+.sumcard .sumline .cname{color:#8fa0bd;font-weight:700;white-space:normal;overflow:visible;
+  text-overflow:clip;flex:0 0 auto;word-break:break-word}
+.sumcard .sumline .amt{font-size:clamp(11px,3.5vw,15px);font-weight:800;font-variant-numeric:tabular-nums;
+  white-space:nowrap;flex:0 0 auto;margin-inline-start:auto;letter-spacing:-.2px}
+.sumcard .sumrest .sumline{justify-content:center;gap:6px}
+.sumcard .sumrest .sumline .cname{max-width:none}
 .green{color:#2e9e4f}
 .red{color:#e5484d}
 .blue{color:#1a73e8}
@@ -132,7 +140,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .sec{display:flex;align-items:center;justify-content:space-between;margin:14px 4px 8px}
 /* 2.27: the section row (name + count + select all) parks right under the search row */
 .sec.stick{position:sticky;top:calc(var(--topbar-h, 56px) + var(--totals-h, 0px) + var(--toolbar-h, 0px));
-  z-index:15;background:#eef3fb;margin:0 4px 6px;padding:4px 0;box-shadow:0 -10px 0 0 #eef3fb}
+  z-index:15;background:#eef3fb;margin:-10px 4px 6px;padding:4px 0;box-shadow:0 -10px 0 0 #eef3fb}
+/* 2.28: the row sits flush on the search row - no dead band between them in any state */
 /* the seam above the section row is painted over, so no list row can show through */
 .sec.stick:before{content:"";position:absolute;left:-14px;right:-14px;top:-16px;height:16px;background:#eef3fb}
 .sec h2{font-size:14px;margin:0;font-weight:800;color:#152238}
@@ -1690,7 +1699,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.27',
+    version: '2.28',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -2673,6 +2682,17 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     { id: 'settings', ic: 'gear', k: 'settings' }
   ];
 
+  /* 2.28: the two heights the sticky stack is built from, recomputed whenever a strip
+     is redrawn in place (the card can change height when the search narrows it) */
+  K.pinnedHeights = function () {
+    var app = document.getElementById('app') || document.body;
+    var tbox = app.querySelector('#totals-box') || app.querySelector('#sum-totals') ||
+      app.querySelector('#cash-totals') || app.querySelector('.totals');
+    document.documentElement.style.setProperty('--totals-h', tbox ? tbox.offsetHeight + 'px' : '0px');
+    var tbar = app.querySelector('.toolbar');
+    document.documentElement.style.setProperty('--toolbar-h', tbar ? tbar.offsetHeight + 'px' : '0px');
+  };
+
   K.render = function () {
     var app = document.getElementById('app');
     if (!app) { return; }
@@ -2717,6 +2737,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     /* 2.27: the search row's own height, so the section row can pin right under it */
     var tbar = app.querySelector('.toolbar');
     document.documentElement.style.setProperty('--toolbar-h', tbar ? tbar.offsetHeight + 'px' : '0px');
+    K.pinnedHeights();
     if (v.after) { v.after(); }
     /* 2.22: a re-render drops the focused field - bring the bars back if the keyboard went */
     if (K.kbRefresh) { K.kbRefresh(); }
@@ -2914,11 +2935,18 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
         if (tbox && K.debtsTotals) { tbox.innerHTML = K.debtsTotals(); }
         var list = document.getElementById('list-body');
         if (list && K.listBody) { list.innerHTML = K.listBody(); }
+        /* 2.28: the count on the section row follows the search too */
+        var sr = document.getElementById('sec-row');
+        if (sr && K.debtsSec) { sr.innerHTML = K.debtsSec(); }
+        if (K.pinnedHeights) { K.pinnedHeights(); }
       } else if (act === 'search-cash') {
         S.cq = ev.target.value;
         K.xbtn(ev.target.value);
         var cl = document.getElementById('cash-body');
         if (cl && K.cashRows) { cl.innerHTML = K.cashRows(); }
+        var csr = document.getElementById('sec-row');
+        if (csr && K.cashSec) { csr.innerHTML = K.cashSec(); }
+        if (K.pinnedHeights) { K.pinnedHeights(); }
       } else if (act === 'search-summary') {
         S.sq = ev.target.value;
         K.xbtn(ev.target.value);
@@ -3229,6 +3257,24 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
         K.t('periodLabel') + ': ' + K.esc(K.rangeLabel()) + '</div>' : '');
   };
 
+  /* 2.28: the section row has its own renderer, so the live search can redraw it alone -
+     it sits outside #list-body / #cash-body and used to wait for a full render */
+  K.debtsSec = function () {
+    var isCust = S.tab === 'customer';
+    var ids = K.visiblePartyIds();
+    return '<h2>' + K.t(isCust ? 'customersCount' : 'suppliersCount') +
+      ' <span>(' + K.filteredParties().length + ')</span></h2>' +
+      (S.select ? selAllBtn(ids) +
+        '<button class="tinybtn" data-act="cancel-select">' + K.t('cancelSelect') + '</button>' : '');
+  };
+  K.cashSec = function () {
+    var cur = K.ccyActive('cash');
+    var ids = K.visibleCashIds();
+    return '<h2>' + K.t('txs') + ' (' + K.esc(K.curSym(cur)) + ') <span>(' + ids.length + ')</span></h2>' +
+      (S.select ? selAllBtn(ids) : '') +
+      (S.select ? '<button class="tinybtn" data-act="cancel-select">' + K.t('cancelSelect') + '</button>' : '');
+  };
+
   K.views.debts = function () {
     var isCust = S.tab === 'customer';
     /* the counter says how many rows are actually on screen (search + range) */
@@ -3243,11 +3289,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var pills = '';
     var totals = K.debtsTotals();
     /* 2.27: the section row sits under the search box and stays there with it */
-    var sec = '<div class="sec stick"><h2>' + K.t(isCust ? 'customersCount' : 'suppliersCount') +
-      ' <span>(' + count + ')</span></h2>' +
-      (S.select ? selAllBtn(K.visiblePartyIds()) +
-        '<button class="tinybtn" data-act="cancel-select">' + K.t('cancelSelect') + '</button>' : '') +
-      '</div>';
+    var sec = '<div class="sec stick" id="sec-row">' + K.debtsSec() + '</div>';
     var toolbar = '<div class="toolbar">' +
       selBtn() +
       '<div class="searchbox">' + K.ic('search', 17) +
@@ -3594,11 +3636,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       '<button data-act="close-txs">' + K.ic('folder', 16) + K.t('closeTxs') + '</button>' +
       '</div>';
     /* the counter is the number of rows under it: currency + range + search */
-    var open = K.visibleCashIds().length;
-    var sec = '<div class="sec stick"><h2>' + K.t('txs') + ' (' + K.esc(K.curSym(cur)) + ') <span>(' + open + ')</span></h2>' +
-      (S.select ? selAllBtn(K.visibleCashIds()) : '') +
-      (S.select ? '<button class="tinybtn" data-act="cancel-select">' + K.t('cancelSelect') + '</button>' : '') +
-      '</div>';
+    var sec = '<div class="sec stick" id="sec-row">' + K.cashSec() + '</div>';
     var pickedCount = Object.keys(S.picked).length;
 
     return {
