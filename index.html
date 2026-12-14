@@ -529,7 +529,7 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-3)}
   width:100%;min-width:0;max-width:100%;padding:var(--sp-12) var(--sp-12);border:1px solid var(--c-line-3);border-radius:var(--r-3);
   background:var(--c-surface-3);color:var(--c-text);outline:0;
 }
-.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--c-brand);background:var(--c-surface)}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--c-brand-line-2)}
 .field textarea{min-height:64px;resize:vertical}
 .field .hint{font-size:var(--fs-1);color:var(--c-text-2);margin-top:var(--sp-4)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-8)}
@@ -887,7 +887,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 .datefield{flex:1;min-width:0;border:1px solid var(--c-line-3);border-radius:var(--r-3);
   background:var(--c-surface);color:var(--c-text);font-size:var(--fs-3);padding:var(--sp-12);
   font-variant-numeric:tabular-nums;direction:ltr;text-align:end}
-.datefield:focus{outline:2px solid var(--c-brand-line);outline-offset:1px}
+.datefield:focus{border-color:var(--c-brand-line-2)}
 .calbtn{flex:0 0 auto;width:44px;height:44px;border:1px solid var(--c-line-3);border-radius:var(--r-3);
   background:var(--c-surface-2);color:var(--c-brand);display:flex;align-items:center;justify-content:center}
 .datenative{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
@@ -901,6 +901,14 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 .unih b{font-size:var(--fs-2);color:var(--c-brand-deep)}
 .unih span{font-size:var(--fs-1);color:var(--c-text-3)}
 .uninote{font-size:var(--fs-1);color:var(--c-text-3);margin-top:var(--sp-8);line-height:1.6}
+/* 2.40: no focus ring anywhere. The browser/WebView used to draw its own white ring around the
+   field being typed in (light and dark alike); the only focus sign left is a slightly deeper
+   border on the box itself. No outline, no shadow, no white anything. */
+input:focus,input:focus-visible,select:focus,select:focus-visible,textarea:focus,textarea:focus-visible,
+button:focus,button:focus-visible,[tabindex]:focus,[tabindex]:focus-visible,
+.field input:focus-visible,.field select:focus-visible,.field textarea:focus-visible{
+  outline:none;outline-width:0;outline-style:none;box-shadow:none}
+input,select,textarea{-webkit-tap-highlight-color:transparent}
 
 </style>
 </head>
@@ -1992,7 +2000,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.39',
+    version: '2.40',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -2022,6 +2030,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       customers: 'حسابات رئيسية', suppliers: 'حسابات فرعية',
       /* 2.11: one pair of words for the money direction — وارد what came in, صادر what went out */
       mine: 'وارد', onMe: 'صادر',
+      cardAvail: 'متاح', cardDue: 'مطلوب',
       txReport: 'تقرير المعاملات',
       addCustomer: 'إضافة حساب رئيسي', addSupplier: 'إضافة حساب فرعي',
       searchCustomers: 'البحث', searchSuppliers: 'البحث',
@@ -2170,6 +2179,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       customers: 'Main accounts', suppliers: 'Sub accounts',
       /* 2.11: one pair of words for the money direction — in what came in, out what went out */
       mine: 'In', onMe: 'Out',
+      cardAvail: 'Available', cardDue: 'Required',
       txReport: 'Transactions report',
       addCustomer: 'Add main account', addSupplier: 'Add sub account',
       searchCustomers: 'Search', searchSuppliers: 'Search',
@@ -3671,11 +3681,11 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var split = K.kindSplit(S.tab, rng, searchList)[cur] || { pos: 0, neg: 0 };
     return '<div class="totals">' + ccyChips('debts', rng, searchList) +
       '<div class="totrow">' +
-      '<div class="tot"><span class="lbl">' + K.t('mine') + '</span>' +
+      '<div class="tot"><span class="lbl">' + K.t('cardAvail') + '</span>' +
       '<span class="amt green">' + K.money(split.pos, cur) + '</span></div>' +
       '<div class="divider"></div>' +
-      '<div class="tot"><span class="lbl">' + K.t('onMe') + '</span>' +
-      '<span class="amt red">' + K.money(split.neg, cur) + '</span></div></div></div>' +
+      '<div class="tot"><span class="lbl">' + K.t('cardDue') + '</span>' +
+      '<span class="amt red">' + K.money(-Math.abs(split.neg), cur) + '</span></div></div></div>' +
       (rng ? '<div class="muted" style="text-align:center;font-size:var(--fs-1);margin:-4px 0 10px">' +
         K.t('periodLabel') + ': ' + K.esc(K.rangeLabel()) + '</div>' : '');
   };
