@@ -462,14 +462,19 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-3)}
 .op .mark.out{background:var(--c-danger-bg);color:var(--c-danger)}
 .op .mark .svg-ic{width:18px;height:18px}
 .op .body{flex:1;min-width:0}
-.op .when{font-weight:600;font-size:var(--fs-2);color:var(--c-text);white-space:nowrap}
+/* 2.42: a long "name · date" line used to run over the amount on the other side of the row
+   (the summary page and the statement): it is clipped with an ellipsis instead */
+.op .when{font-weight:600;font-size:var(--fs-2);color:var(--c-text);white-space:nowrap;
+  display:flex;align-items:baseline;max-width:100%;overflow:hidden}
+.op .when .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.op .when .sep,.op .when .tm{flex:0 0 auto;white-space:nowrap}
 /* 2.35: with the embedded font the balance line no longer fitted beside the amount on a
    320 screen, so it takes a full-width second line of its own - indented to sit under the
    date, one line, never wrapping. */
 .op{flex-wrap:wrap}
 .op .bal{font-size:var(--fs-1);color:var(--c-text-2);margin-top:var(--sp-2);font-variant-numeric:tabular-nums;
   width:calc(100% - 40px);margin-inline-start:var(--sp-x40);white-space:nowrap}
-.op .nt{font-size:var(--fs-1);color:var(--c-text-5);margin-top:var(--sp-2)}
+.op .nt{font-size:var(--fs-1);color:var(--c-text-5);margin-top:var(--sp-2);overflow-wrap:anywhere}
 .op .val{text-align:end;flex:0 0 auto}
 .op .val .a{font-weight:700;font-size:var(--fs-2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .op .val .t{font-size:var(--fs-1);color:var(--c-text-2);margin-top:var(--sp-2)}
@@ -924,6 +929,16 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
 .prevrow:last-child{border-bottom:0}
 .prevrow .k{font-size:var(--fs-2);color:var(--c-text-3)}
 .prevrow .v{font-size:var(--fs-2);font-weight:700;font-variant-numeric:tabular-nums}
+/* 2.42: no scrollbar anywhere. On the phone the WebView drew a thin grey bar with a rounded
+   end down the right of a long sheet, and that is the "white arc" the client kept seeing.
+   The bar is gone, the scrolling is untouched. */
+html,body,*{scrollbar-width:none;-ms-overflow-style:none}
+::-webkit-scrollbar{display:none;width:0;height:0;background:transparent}
+::-webkit-scrollbar-track,::-webkit-scrollbar-thumb,::-webkit-scrollbar-corner{display:none;background:transparent}
+.sheet,.formbody,.chart .bars,#app,.content,.list,[data-scroll]{scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain}
+/* 2.42: a settings row the phone cannot honour: still readable, clearly off */
+.setrow.off{opacity:.55}
+.setrow.off .v{color:var(--c-text-3)}
 
 </style>
 </head>
@@ -2062,7 +2077,7 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.41',
+    version: '2.42',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -2137,7 +2152,11 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       lockedTitle: 'التطبيق مقفل', lockedHint: 'أدخل الرقم السري للمتابعة',
       bioUnlock: 'افتح بالبصمة', bioFailed: 'البصمة مامشيتش — استخدم الرقم السري',
       bioTitle: 'فتح بالبصمة', bioDesc: 'بصمة أو وش، والرقم السري بديل دايمًا',
-      bioOn: 'مفعّل', bioOff: 'متوقف', idleLock: 'القفل بعد خمول', idleOff: 'مقفول', minN: '{n} دقيقة',
+      bioOn: 'مفعّل', bioOff: 'متوقف',
+      bioNoEnroll: 'مفيش بصمة مسجّلة على الجهاز — سجّل بصمة من إعدادات التليفون الأول',
+      bioNoSensor: 'الجهاز ده مفيهوش بصمة أو وش',
+      bioOld: 'الإصدار ده من أندرويد أقدم من 9، فالبصمة مش متاحة — الرقم السري شغال',
+      bioError: 'البصمة مش متاحة دلوقتي — الرقم السري شغال', idleLock: 'القفل بعد خمول', idleOff: 'مقفول', minN: '{n} دقيقة',
       backup: 'نسخة احتياطية', backupDrive: 'نسخة احتياطية إلى درايف',
       restore: 'استرجاع من ملف', restorePrev: 'استرجاع النسخة السابقة',
       backupHint: 'يفتح اختيار المكان، اختر Google Drive ثم احفظ',
@@ -2294,7 +2313,11 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       lockedTitle: 'App is locked', lockedHint: 'Enter your PIN to continue',
       bioUnlock: 'Unlock with fingerprint', bioFailed: 'Fingerprint did not match - use the PIN',
       bioTitle: 'Fingerprint unlock', bioDesc: 'Fingerprint or face; the PIN always works',
-      bioOn: 'On', bioOff: 'Off', idleLock: 'Lock after idle', idleOff: 'off', minN: '{n} min',
+      bioOn: 'On', bioOff: 'Off',
+      bioNoEnroll: 'No fingerprint is enrolled on this phone - add one in the phone settings first',
+      bioNoSensor: 'This phone has no fingerprint or face sensor',
+      bioOld: 'This Android is older than 9, so the fingerprint is not available - the PIN works',
+      bioError: 'The fingerprint is not available right now - the PIN works', idleLock: 'Lock after idle', idleOff: 'off', minN: '{n} min',
       backup: 'Backup', backupDrive: 'Backup to Drive',
       restore: 'Restore from file', restorePrev: 'Restore previous version',
       backupHint: 'A picker opens: choose Google Drive, then save',
@@ -3315,10 +3338,27 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
   };
 
   /* ---------- 2.41: fingerprint unlock + the idle lock ---------- */
+  /* 2.42: the bridge answers "1" or "0:<reason>" - ready, no sensor, nothing enrolled, too old */
+  K.bioStatus = function () {
+    if (!K.N || !K.N.bioAvailable) { return 'error'; }
+    var raw = '';
+    try { raw = String(K.N.bioAvailable() || ''); } catch (e) { return 'error'; }
+    if (raw === '1') { return 'ready'; }
+    var i = raw.indexOf(':');
+    return i >= 0 ? raw.slice(i + 1) : 'error';
+  };
+  K.bioAvailable = function () { return K.bioStatus() === 'ready'; };
   K.bioReady = function () {
-    if (!K.N || !K.N.bioAvailable) { return false; }
+    if (!K.bioAvailable()) { return false; }
     if (!S.data || !S.data.settings || S.data.settings.bio !== true) { return false; }
-    try { return K.N.bioAvailable() === '1'; } catch (e) { return false; }
+    return true;
+  };
+  /* the small line under the settings row that says why the switch is off */
+  K.bioReason = function (st) {
+    if (st === 'notenrolled') { return K.t('bioNoEnroll'); }
+    if (st === 'nosensor') { return K.t('bioNoSensor'); }
+    if (st === 'old') { return K.t('bioOld'); }
+    return K.t('bioError');
   };
   K.bioUnlock = function () {
     if (!K.bioReady()) { return; }
@@ -3974,7 +4014,7 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
           '" data-id="' + K.esc(e.id) + '">' +
           (S.select ? pickMark(e.id) : '') +
           '<div class="mark ' + (pay ? 'out' : 'in') + '">' + K.ic(pay ? 'minus' : 'plus', 18) + '</div>' +
-          '<div class="body"><div class="when">' + K.esc(K.when(e.date, e.ts)) + '</div>' +
+          '<div class="body"><div class="when"><span class="tm">' + K.esc(K.when(e.date, e.ts)) + '</span></div>' +
           (e.note ? '<div class="nt">' + K.esc(e.note) + '</div>' : '') + '</div>' +
           '<div class="val"><div class="a ' + (pay ? 'red' : 'green') + '">' + K.money(e.amount, cur) + '</div>' +
           '<div class="t">' + K.t(pay ? 'gave' : 'took') + '</div></div>' +
@@ -4435,10 +4475,12 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
   /* ---------------- settings ---------------- */
   K.views.settings = function () {
     var hasPin = K.N ? (K.N.hasPin() === '1') : false;
-    var bioOK = hasPin && K.bioReady !== undefined ? (function () {
-      try { return !!(K.N && K.N.bioAvailable && K.N.bioAvailable() === '1'); } catch (e) { return false; }
-    })() : false;
+    /* 2.42: the row never disappears - when the phone cannot do it, it sits there greyed out
+       with the reason underneath, so the man knows what is going on */
+    var bioStatus = (K.bioStatus ? K.bioStatus() : 'error');
+    var bioOK = bioStatus === 'ready';
     var bioOn = !!(S.data.settings.bio === true);
+    var bioWhy = bioOK ? '' : (K.bioReason ? K.bioReason(bioStatus) : '');
     var idleMin = Number(S.data.settings.idleMin) || 0;
     var langSeg = '<div class="seg">' +
       '<button class="' + (S.lang === 'ar' ? 'on' : '') + '" data-act="set-lang" data-v="ar">العربية</button>' +
@@ -4479,10 +4521,11 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       (hasPin ? '<div class="setrow" data-act="pin-remove">' +
         '<span class="ic" style="background:var(--c-danger-bg);color:var(--c-danger)">' + K.ic('x', 18) + '</span>' +
         '<div class="t"><div class="n">' + K.t('removePin') + '</div></div></div>' : '') +
-      (hasPin && bioOK ? '<div class="setrow" data-act="bio-toggle">' +
+      '<div class="setrow' + (bioOK ? '' : ' off') + '" data-act="bio-toggle" aria-disabled="' + (bioOK ? 'false' : 'true') + '">' +
         '<span class="ic">' + K.ic('finger', 18) + '</span>' +
-        '<div class="t"><div class="n">' + K.t('bioTitle') + '</div><div class="d">' + K.t('bioDesc') + '</div></div>' +
-        '<span class="v">' + K.t(bioOn ? 'bioOn' : 'bioOff') + '</span></div>' : '') +
+        '<div class="t"><div class="n">' + K.t('bioTitle') + '</div>' +
+        '<div class="d">' + K.esc(bioOK ? K.t('bioDesc') : bioWhy) + '</div></div>' +
+        '<span class="v">' + (bioOK ? K.t(bioOn ? 'bioOn' : 'bioOff') : K.t('bioOff')) + '</span></div>' +
       (hasPin ? '<div class="setrow" data-act="idle-cycle">' +
         '<span class="ic">' + K.ic('clock', 18) + '</span>' +
         '<div class="t"><div class="n">' + K.t('idleLock') + '</div></div>' +
@@ -4547,7 +4590,8 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
     var rows = items.map(function (it) {
       var e = it.e, pay = e.type === 'payment', cur = e.cur || it.p.cur || 'EGP';
       return '<div class="op"><div class="mark ' + (pay ? 'out' : 'in') + '">' + K.ic(pay ? 'minus' : 'plus', 18) + '</div>' +
-        '<div class="body"><div class="when">' + K.esc(it.p.name) + ' \u00B7 ' + K.esc(K.when(e.date, e.ts)) + '</div>' +
+        '<div class="body"><div class="when"><span class="nm">' + K.esc(it.p.name) + '</span>' +
+        '<span class="sep"> \u00B7 </span><span class="tm">' + K.esc(K.when(e.date, e.ts)) + '</span></div>' +
         (e.note ? '<div class="nt">' + K.esc(e.note) + '</div>' : '') + '</div>' +
         '<div class="val"><div class="a ' + (pay ? 'red' : 'green') + '">' + K.money(e.amount, cur) + '</div>' +
         '<div class="t">' + K.t(pay ? 'gave' : 'took') + '</div></div></div>';
@@ -4567,9 +4611,12 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       var all = S.data.parties.filter(function (p) { return p.kind === kind && !p.archived; });
       var shown = q ? all.filter(function (p) { return String(p.name).toLowerCase().indexOf(q) >= 0; }) : all;
       var flow = K.flowSplit(kind, false, shown);
+      /* 2.42: the third number is what is actually available - the sum of the positive
+         balances for this currency, the same figure the balances card calls «متاح» */
+      var split = K.kindSplit(kind, null, shown);
       var curs = Object.keys(flow).sort(function (a, b) { return K.curOrder(a) - K.curOrder(b); });
       var rows = curs.length ? curs.map(function (c) {
-        var f = flow[c], rest = f.in - f.out;
+        var f = flow[c], avail = (split[c] && split[c].pos) || 0;
         return '<div class="flowrow">' +
           '<div class="fl-name">' + K.esc(K.curName(c)) + '</div>' +
           '<div class="fl-vals">' +
@@ -4577,8 +4624,8 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
           '<b class="amt green">' + K.money(f.in, c) + '</b></div>' +
           '<div class="fl tot"><span class="lbl">' + K.t('onMe') + '</span>' +
           '<b class="amt red">' + K.money(f.out, c) + '</b></div>' +
-          '<div class="fl tot"><span class="lbl">' + K.t('remaining') + '</span>' +
-          '<b class="amt ' + K.balCls(rest) + '">' + K.money(rest, c) + '</b></div>' +
+          '<div class="fl tot"><span class="lbl">' + K.t('cardAvail') + '</span>' +
+          '<b class="amt green">' + K.money(avail, c) + '</b></div>' +
           '</div></div>';
       }).join('') : '<div class="muted">\u2014</div>';
       return '<div class="sumsec"><div class="sumsec-h">' + K.t(titleKey) + '</div>' + rows + '</div>';
@@ -5394,6 +5441,8 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
   /* the lock keypad had no handler at all: its buttons were dead */
   A['bio-unlock'] = function () { K.bioUnlock(); };
   A['bio-toggle'] = function () {
+    /* 2.42: a phone that cannot do it keeps the row on screen but the switch does not move */
+    if (!K.bioAvailable()) { K.toast(K.bioReason(K.bioStatus()), true); return; }
     S.data.settings.bio = !S.data.settings.bio;
     K.persist();
     K.render();
@@ -6162,9 +6211,11 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
     var split = K.kindSplit(kind, null, list);
     var curs = Object.keys(split).sort(function (a, b) { return K.curOrder(a) - K.curOrder(b); });
     var boxes = [];
+    /* 2.42: the same two figures the screen shows - «متاح» (the positive balances) and
+       «مطلوب» (the negative ones), never the flow net that used to sit here labelled وارد */
     curs.forEach(function (c) {
-      boxes.push({ label: K.t('mine') + ' ' + K.curName(c), value: K.num(split[c].pos, c), color: 'green' });
-      boxes.push({ label: K.t('onMe') + ' ' + K.curName(c), value: K.num(split[c].neg, c), color: 'red' });
+      boxes.push({ label: K.t('cardAvail') + ' ' + K.curName(c), value: K.num(split[c].pos, c), color: 'green' });
+      boxes.push({ label: K.t('cardDue') + ' ' + K.curName(c), value: K.num(-Math.abs(split[c].neg), c), color: 'red' });
     });
     spec.blocks.push(boxes.length ? { type: 'boxes', items: boxes } : { type: 'note', text: K.t('reportEmpty') });
     var items = [];
