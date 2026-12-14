@@ -101,6 +101,53 @@
   --sh-line:0 1px 0 var(--c-line);
 }
 
+
+/* ---------- 2.37: dark mode ----------
+   The same token names, re-pointed at a dark surface. Nothing else in the stylesheet knows
+   which theme is on, so every screen follows without a second set of rules. */
+html[data-theme="dark"]{
+  --c-page:#0d1420;
+  --c-surface:#151d2b;--c-surface-2:#1b2534;--c-surface-3:#1f2a3a;--c-surface-4:#182131;
+  --c-surface-5:#1a2433;--c-surface-deep:#e9eef8;
+  --c-text:#e9eef8;--c-text-2:#b9c6da;--c-text-3:#a9b8cd;--c-text-4:#b9c6da;--c-text-5:#c3cee0;
+  --c-text-6:#9fb0c9;--c-text-faint:#8695ad;--c-text-link:#a8c8ff;
+  --c-line:#243147;--c-line-2:#1e293a;--c-line-3:#2c3b52;--c-line-4:#26334a;--c-line-5:#33455e;
+  --c-line-6:#26334a;--c-line-7:#22304a;
+  --c-brand:#6fa8ff;--c-brand-strong:#8ab8ff;--c-brand-deep:#a9c8ff;
+  --c-brand-soft:#1b2c45;--c-brand-tint:#1a2740;--c-brand-line:#2c4a72;--c-brand-line-2:#33527c;
+  --c-brand-wash:#16223a;--c-brand-wash-2:#17243d;--c-brand-wash-3:#182640;--c-brand-wash-4:#152134;
+  --c-brand-wash-5:#182a45;
+  --c-ok:#5fd08a;--c-ok-strong:#7ee0a2;--c-ok-bg:#16301f;--c-ok-bg-2:#1a3a26;--c-ok-bg-3:#1f4730;
+  --c-danger:#ff8a8a;--c-danger-strong:#ffb3b3;--c-danger-bg:#3a1c1f;--c-danger-bg-2:#432023;
+  --c-danger-bg-3:#4d2629;--c-danger-bg-4:#542a2d;--c-danger-bg-5:#4a2023;
+  --c-warn:#f0b45a;--c-warn-bg:#3a2a12;
+  --sh-1:0 1px 3px rgba(0,0,0,.35);
+  --sh-2:0 1px 3px rgba(0,0,0,.45);
+  --sh-3:0 12px 28px rgba(0,0,0,.55);
+  --sh-brand:0 8px 22px rgba(111,168,255,.28);
+  --sh-dark:0 6px 20px rgba(0,0,0,.55);
+  --sh-up:0 -10px 16px -12px rgba(0,0,0,.6);
+  --sh-line:0 1px 0 var(--c-line);
+  color-scheme:dark;
+}
+
+/* ---------- 2.37: motion ----------
+   Short moves between screens and sheets, and a press state that answers the finger.
+   Nothing loops, nothing decorates: 120-180ms, and all of it stops for reduced motion. */
+@keyframes viewIn{from{opacity:.4;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes sheetIn{from{opacity:.55;transform:translateY(14px)}to{opacity:1;transform:none}}
+.content.view-in{animation:viewIn .16s ease-out}
+.sheet{animation:sheetIn .18s ease-out}
+.btn,.circle,.setrow,.pills button,.seg button,.nav button,.actionbar button,.ddbtn,.dditem{
+  transition:background-color .12s ease,color .12s ease,transform .12s ease}
+.btn:active,.circle:active,.pills button:active,.seg button:active,.actionbar button:active{transform:scale(.97)}
+/* the test harness measures right after a render, so it switches motion off here */
+html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after{
+  animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+
 /* ---------- 2.35: one Arabic family, shipped inside the app ----------
    IBM Plex Sans Arabic (SIL Open Font License 1.1, the licence text is in assets/fonts/OFL.txt).
    The files sit next to this stylesheet, so the app never asks the network for a font.
@@ -1892,7 +1939,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.36',
+    version: '2.37',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -1906,6 +1953,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     ar: {
       appName: 'سجل الحسابات',
       debtsBook: 'دفتر الحسابات', cashBook: 'دفتر النقدية', settings: 'الإعدادات', more: 'المزيد',
+      theme: 'المظهر', themeAuto: 'تلقائي', themeLight: 'فاتح', themeDark: 'ليلي',
       customers: 'حسابات رئيسية', suppliers: 'حسابات فرعية',
       /* 2.11: one pair of words for the money direction — وارد what came in, صادر what went out */
       mine: 'وارد', onMe: 'صادر',
@@ -2041,6 +2089,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     en: {
       appName: 'Account Ledger',
       debtsBook: 'Accounts book', cashBook: 'Cash book', settings: 'Settings', more: 'More',
+      theme: 'Appearance', themeAuto: 'Auto', themeLight: 'Light', themeDark: 'Dark',
       customers: 'Main accounts', suppliers: 'Sub accounts',
       /* 2.11: one pair of words for the money direction — in what came in, out what went out */
       mine: 'In', onMe: 'Out',
@@ -2625,6 +2674,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     d.cash = Array.isArray(d.cash) ? d.cash : [];
     d.closings = Array.isArray(d.closings) ? d.closings : [];
     d.settings = d.settings || { lang: 'ar', cur: 'EGP', store: '' };
+    if (!d.settings.theme) { d.settings.theme = 'auto'; }
     if (!d.settings.cur) { d.settings.cur = 'EGP'; }
     if (!d.settings.lang) { d.settings.lang = 'ar'; }
     if (d.settings.store == null) { d.settings.store = ''; }
@@ -2852,6 +2902,17 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     S.select = false; S.picked = {};
     K.closeSheet(true);
     window.scrollTo(0, 0);
+    /* the headless tests measure geometry, so the harness turns motion off; a test that wants
+       to check the motion itself removes the attribute first */
+    if (window.__HESABAT_TEST) { document.documentElement.setAttribute('data-motion', 'off'); }
+    K.applyTheme();
+    if (window.matchMedia) {
+      try {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+          if (K.themeMode() === 'auto') { K.applyTheme(); K.render(); }
+        });
+      } catch (e) {}
+    }
     K.render();
   };
 
@@ -2929,11 +2990,28 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     ind.style.left = (r.left - tr.left) + 'px';
   };
 
+
+  /* 2.37: the theme is one attribute on <html>; the whole dark palette lives in the token block */
+  K.themeMode = function () {
+    return (S.data && S.data.settings && S.data.settings.theme) || 'auto';
+  };
+  K.applyTheme = function () {
+    var mode = K.themeMode();
+    var sysDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var dark = (mode === 'dark') || (mode === 'auto' && sysDark);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    S.theme = mode;
+    return dark;
+  };
+
   K.render = function () {
     var app = document.getElementById('app');
     if (!app) { return; }
     document.documentElement.lang = S.lang;
     document.documentElement.dir = (S.lang === 'ar') ? 'rtl' : 'ltr';
+    K.applyTheme();
+    var viewChanged = K._lastView !== S.view;
+    K._lastView = S.view;
     if (S.locked) { app.innerHTML = K.viewLock(); return; }
 
     var fn = K.views[S.view] || K.views.debts;
@@ -2955,7 +3033,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     S.slide = '';
     app.innerHTML = top + (v.tabs || '') +
       '<div class="content' + (v.nav === false ? ' nonav' : '') + (bar ? ' withbar' : '') +
-      (slide ? ' slide-' + slide : '') + '">' + v.body + '</div>' +
+      (slide ? ' slide-' + slide : '') + (viewChanged ? ' view-in' : '') + '">' + v.body + '</div>' +
       bar + nav + fab;
     if (slide) {
       var cv = app.querySelector('.content');
@@ -4117,6 +4195,13 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var langSeg = '<div class="seg">' +
       '<button class="' + (S.lang === 'ar' ? 'on' : '') + '" data-act="set-lang" data-v="ar">العربية</button>' +
       '<button class="' + (S.lang === 'en' ? 'on' : '') + '" data-act="set-lang" data-v="en">English</button></div>';
+    /* 2.37: auto / light / dark - one row, the same segmented control as the language */
+    var themeNow = (S.data.settings.theme || 'auto');
+    var themeSeg = '<div class="seg">' +
+      ['auto', 'light', 'dark'].map(function (t) {
+        return '<button class="' + (themeNow === t ? 'on' : '') + '" data-act="set-theme" data-v="' + t + '">' +
+          K.t('theme' + t.charAt(0).toUpperCase() + t.slice(1)) + '</button>';
+      }).join('') + '</div>';
     var curSeg = '<div class="seg">' + K.CUR.map(function (c) {
       return '<button class="' + (S.data.settings.cur === c.code ? 'on' : '') + '" data-act="set-cur" data-v="' +
         c.code + '">' + K.esc(S.lang === 'ar' ? c.ar : c.en) + '</button>';
@@ -4133,6 +4218,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       '<span class="ic">' + K.ic('shop', 18) + '</span>' +
       '<div class="t"><div class="n">' + K.esc(K.storeName()) + '</div><div class="d">' + K.t('edit') + '</div></div>' +
       '<span class="v">' + K.ic('edit', 16) + '</span></div></div>' +
+      '<div class="card"><h3>' + K.t('theme') + '</h3>' + themeSeg + '</div>' +
       '<div class="card"><h3>' + K.t('language') + ' · ' + K.t('defCurrency') + '</h3>' +
       langSeg + '<div style="height:10px"></div>' + curSeg +
       '<div class="hint" style="font-size:var(--fs-1);color:var(--c-text-2);margin-top:8px">' + K.t('defCurrencyHint') + '</div></div>' +
@@ -5282,6 +5368,11 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   A['set-lang'] = function (el) {
     S.lang = el.getAttribute('data-v');
     S.data.settings.lang = S.lang;
+    K.persist(); K.render();
+  };
+  A['set-theme'] = function (el) {
+    var v = el.getAttribute('data-v') || 'auto';
+    S.data.settings.theme = v;
     K.persist(); K.render();
   };
   A['set-cur'] = function (el) {
