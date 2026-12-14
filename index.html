@@ -102,6 +102,34 @@
 }
 
 
+
+/* ---------- 2.38: the period report ---------- */
+.chips{display:flex;flex-wrap:wrap;gap:var(--sp-6);margin-bottom:var(--sp-12)}
+.chipbtn{background:var(--c-surface-2);color:var(--c-text-2);border:1px solid var(--c-line-3);
+  border-radius:var(--r-pill);padding:var(--sp-6) var(--sp-12);font-size:var(--fs-2);font-weight:600}
+.chipbtn.on{background:var(--c-brand-soft);color:var(--c-brand);border-color:var(--c-brand-line)}
+.repsum .rowsum{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-8);
+  padding:var(--sp-6) 0;border-bottom:1px solid var(--c-line-2)}
+.repsum .rowsum:last-child{border-bottom:0}
+.repsum .k{font-size:var(--fs-2);color:var(--c-text-2)}
+.repsum .v{font-size:var(--fs-3);font-weight:700;font-variant-numeric:tabular-nums;color:var(--c-text)}
+.repsum .v.in{color:var(--c-ok)}
+.repsum .v.out{color:var(--c-danger)}
+.repsum .rowsum.total .v{font-size:var(--fs-5)}
+.chart{margin-top:var(--sp-8)}
+.chart .bars{display:flex;align-items:flex-end;gap:var(--sp-4);height:120px;overflow-x:auto;padding-bottom:var(--sp-2)}
+.chart .buck{flex:1 1 0;min-width:12px;display:flex;flex-direction:column;align-items:center;gap:var(--sp-2)}
+.chart .pair{display:flex;align-items:flex-end;gap:2px;height:100px;width:100%;justify-content:center}
+.chart .pair i{display:block;width:45%;min-height:2px;border-radius:var(--r-1) var(--r-1) 0 0}
+.chart .bin{background:var(--c-ok)}
+.chart .bout{background:var(--c-danger)}
+.chart .bl{font-size:var(--fs-1);color:var(--c-text-3);font-variant-numeric:tabular-nums}
+.chart .legend{display:flex;gap:var(--sp-12);margin-top:var(--sp-8);font-size:var(--fs-1);color:var(--c-text-2)}
+.chart .legend .sw{display:inline-block;width:10px;height:10px;border-radius:var(--r-1);margin-inline-end:var(--sp-4)}
+.chart .legend .sw.in{background:var(--c-ok)}
+.chart .legend .sw.out{background:var(--c-danger)}
+
+
 /* ---------- 2.37: dark mode ----------
    The same token names, re-pointed at a dark surface. Nothing else in the stylesheet knows
    which theme is on, so every screen follows without a second set of rules. */
@@ -847,6 +875,11 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
    and the balance line each stay on a single line beside it. */
 @media (max-width:360px){
   .op .val .a{font-size:var(--fs-1)}
+}
+
+/* 2.38: on a 320 screen the two date boxes stack, so the whole year shows in each */
+@media (max-width:360px){
+  .rep-dates{grid-template-columns:1fr}
 }
 
 </style>
@@ -1939,7 +1972,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.37',
+    version: '2.38',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -1954,6 +1987,14 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       appName: 'سجل الحسابات',
       debtsBook: 'دفتر الحسابات', cashBook: 'دفتر النقدية', settings: 'الإعدادات', more: 'المزيد',
       theme: 'المظهر', themeAuto: 'تلقائي', themeLight: 'فاتح', themeDark: 'ليلي',
+      periodReport: 'تقرير فترة', periodDesc: 'وارد وصادر وصافي وحركة الفترة',
+      period: 'الفترة', thisMonth: 'الشهر ده', lastMonth: 'الشهر اللي فات', last3: 'آخر 3 شهور',
+      ytd: 'من بداية السنة', custom: 'مخصص', apply: 'تطبيق',
+      account: 'الحساب', kindAll: 'الكل', mainOnly: 'رئيسي', subOnly: 'فرعي',
+      moveType: 'النوع', typeIn: 'وارد', typeOut: 'صادر',
+      totalIn: 'إجمالي وارد', totalOut: 'إجمالي صادر', net: 'الصافي', moves: 'عدد الحركات',
+      chartTitle: 'الحركة على الفترة', byDay: 'باليوم', byMonth: 'بالشهر',
+      noMovesPeriod: 'مفيش حركات في الفترة دي', noMovesPeriodHint: 'وسّع الفترة أو غيّر الحساب أو النوع',
       customers: 'حسابات رئيسية', suppliers: 'حسابات فرعية',
       /* 2.11: one pair of words for the money direction — وارد what came in, صادر what went out */
       mine: 'وارد', onMe: 'صادر',
@@ -2090,6 +2131,14 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       appName: 'Account Ledger',
       debtsBook: 'Accounts book', cashBook: 'Cash book', settings: 'Settings', more: 'More',
       theme: 'Appearance', themeAuto: 'Auto', themeLight: 'Light', themeDark: 'Dark',
+      periodReport: 'Period report', periodDesc: 'In, out, net and activity for a period',
+      period: 'Period', thisMonth: 'This month', lastMonth: 'Last month', last3: 'Last 3 months',
+      ytd: 'Year to date', custom: 'Custom', apply: 'Apply',
+      account: 'Account', kindAll: 'All', mainOnly: 'Main', subOnly: 'Sub',
+      moveType: 'Type', typeIn: 'In', typeOut: 'Out',
+      totalIn: 'Total in', totalOut: 'Total out', net: 'Net', moves: 'Movements',
+      chartTitle: 'Activity over the period', byDay: 'By day', byMonth: 'By month',
+      noMovesPeriod: 'No movements in this period', noMovesPeriodHint: 'Widen the period or change the account or type',
       customers: 'Main accounts', suppliers: 'Sub accounts',
       /* 2.11: one pair of words for the money direction — in what came in, out what went out */
       mine: 'In', onMe: 'Out',
@@ -2385,13 +2434,11 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     } catch (e) {}
     return false;
   };
+  /* 2.38: one clock everywhere. The web build used to borrow the browser's locale here, so the
+     same movement read "22:00" in the APK and "5:3 PM" on the web. It is 24-hour HH:MM now,
+     built by hand, so both surfaces show the same text on the same movement. */
   K.hhmm = function (ts) {
     var d = ts ? new Date(ts) : new Date();
-    if (K.hour12()) {
-      try {
-        return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(d);
-      } catch (e) {}
-    }
     var h = d.getHours(), m = d.getMinutes();
     return (h < 10 ? '0' + h : h) + ':' + (m < 10 ? '0' + m : m);
   };
@@ -4367,7 +4414,13 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
         '<div class="t"><div class="n">' + K.esc(title) + '</div><div class="d">' + K.esc(desc) + '</div></div>' +
         '<span class="v">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 16) + '</span></div>';
     }
-    var body = '<div class="card" style="padding:6px 12px">' +
+    var body = /* 2.38: the period report opens from here */
+      '<div class="card repcard" data-act="open-period">' +
+      '<span class="ic repic">' + K.ic('chart', 20) + '</span>' +
+      '<div class="t"><div class="n">' + K.esc(K.t('periodReport')) + '</div>' +
+      '<div class="d">' + K.esc(K.t('periodDesc')) + '</div></div>' +
+      '<span class="v">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 16) + '</span></div>' +
+      '<div class="card" style="padding:6px 12px">' +
       card(K.t('pdfTx'), K.t('pdfTxDesc'), 'pdf-tx', 'file') +
       /* 2.21: one report per account kind - each button writes its own file */
       '<div class="card repcard" data-act="pdf-balances" data-kind="customer">' +
@@ -4717,6 +4770,42 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     }
     S.select = false; S.picked = {};
     K.closeSheet();
+    K.render();
+  };
+
+
+  /* ---------- 2.38: the period report filters ---------- */
+  A['open-period'] = function () {
+    var r = K.repDefaults();
+    if (!r.from || !r.to) {
+      var q = K.repQuickRange(r.quick === 'custom' ? 'month' : r.quick);
+      if (q) { r.from = q[0]; r.to = q[1]; }
+    }
+    K.go('period');
+  };
+  A['rep-quick'] = function (el) {
+    var r = K.repDefaults();
+    var q = el.getAttribute('data-v') || 'month';
+    r.quick = q;
+    if (q !== 'custom') {
+      var range = K.repQuickRange(q);
+      if (range) { r.from = range[0]; r.to = range[1]; }
+    }
+    K.render();
+  };
+  A['rep-apply'] = function () {
+    var r = K.repDefaults();
+    var f = String(val('rep-from') || ''), t = String(val('rep-to') || '');
+    if (f && t && f > t) { var x = f; f = t; t = x; }
+    r.from = f; r.to = t; r.quick = 'custom';
+    K.render();
+  };
+  A['rep-acct'] = function (el) {
+    K.repDefaults().acct = el.getAttribute('data-v') || 'all';
+    K.render();
+  };
+  A['rep-type'] = function (el) {
+    K.repDefaults().type = el.getAttribute('data-v') || 'all';
     K.render();
   };
 
@@ -6040,6 +6129,155 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       K.fileName(K.t('closings') + ' ' + ((cl && cl.from) || K.today()), '.xlsx'),
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     if (res !== 'started') { S.exporting = false; K.logErr('xlsx', res); K.toast(K.t('exportFailed'), true); }
+  };
+
+
+  /* ================= 2.38: the period report =================
+     One place that reads the book, so the screen and any later export agree. The numbers come
+     from the same entries the book draws - never from a second copy. */
+  K.repDefaults = function () {
+    if (!S.rep) { S.rep = { from: '', to: '', quick: 'month', acct: 'all', type: 'all' }; }
+    return S.rep;
+  };
+
+  function isoDate(d) {
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+  }
+
+  /* the four shortcuts, worked out from today's date */
+  K.repQuickRange = function (q) {
+    var t = new Date(), y = t.getFullYear(), m = t.getMonth();
+    if (q === 'month') { return [isoDate(new Date(y, m, 1)), isoDate(new Date(y, m + 1, 0))]; }
+    if (q === 'last') { return [isoDate(new Date(y, m - 1, 1)), isoDate(new Date(y, m, 0))]; }
+    if (q === 'last3') { return [isoDate(new Date(y, m - 2, 1)), isoDate(new Date(y, m + 1, 0))]; }
+    if (q === 'ytd') { return [isoDate(new Date(y, 0, 1)), isoDate(new Date(y, m + 1, 0))]; }
+    return null;
+  };
+
+  K.repRows = function () {
+    var r = K.repDefaults();
+    var kindOf = {};
+    (S.data.parties || []).forEach(function (p) { kindOf[p.id] = p.kind; });
+    return (S.data.entries || []).filter(function (e) {
+      if (e.archived) { return false; }
+      var d = e.date || '';
+      if (r.from && d < r.from) { return false; }
+      if (r.to && d > r.to) { return false; }
+      if (r.acct !== 'all' && kindOf[e.pid] !== r.acct) { return false; }
+      if (r.type !== 'all' && e.type !== r.type) { return false; }
+      return true;
+    });
+  };
+
+  /* the summary and the chart buckets, computed once per render */
+  K.repSummary = function () {
+    var r = K.repDefaults();
+    var rows = K.repRows();
+    var inSum = 0, outSum = 0;
+    rows.forEach(function (e) {
+      var v = Number(e.amount) || 0;
+      if (e.type === 'payment') { outSum += v; } else { inSum += v; }
+    });
+    /* by day for a short period, by month once it gets long */
+    var byMonth = false;
+    if (r.from && r.to) {
+      var d1 = new Date(r.from + 'T00:00:00'), d2 = new Date(r.to + 'T00:00:00');
+      var days = Math.round((d2 - d1) / 86400000) + 1;
+      byMonth = days > 62;
+    }
+    var buckets = {}, order = [];
+    rows.forEach(function (e) {
+      var key = byMonth ? (e.date || '').slice(0, 7) : (e.date || '');
+      if (!buckets[key]) { buckets[key] = { key: key, in: 0, out: 0 }; order.push(key); }
+      var v = Number(e.amount) || 0;
+      if (e.type === 'payment') { buckets[key].out += v; } else { buckets[key].in += v; }
+    });
+    order.sort();
+    var list = order.map(function (k) { return buckets[k]; });
+    var max = 0;
+    list.forEach(function (b) { max = Math.max(max, b.in, b.out); });
+    return { inSum: inSum, outSum: outSum, net: inSum - outSum, count: rows.length,
+             buckets: list, max: max, byMonth: byMonth };
+  };
+
+  function barPct(v, max) {
+    if (!max || v <= 0) { return 0; }
+    return Math.max(3, Math.round((v / max) * 100));
+  }
+
+  K.views.period = function () {
+    var r = K.repDefaults();
+    var cur = S.data.settings.cur || 'EGP';
+    var sum = K.repSummary();
+    var quick = [['month', 'thisMonth'], ['last', 'lastMonth'], ['last3', 'last3'],
+                 ['ytd', 'ytd'], ['custom', 'custom']];
+    var chips = '<div class="chips">' + quick.map(function (q) {
+      return '<button class="chipbtn' + (r.quick === q[0] ? ' on' : '') + '" data-act="rep-quick" data-v="' +
+        q[0] + '">' + K.t(q[1]) + '</button>';
+    }).join('') + '</div>';
+
+    var dates = '<div class="two rep-dates">' +
+      '<div class="field"><label>' + K.t('rangeFrom') + '</label>' +
+      '<input id="rep-from" type="date" value="' + K.esc(r.from || '') + '"></div>' +
+      '<div class="field"><label>' + K.t('rangeTo') + '</label>' +
+      '<input id="rep-to" type="date" value="' + K.esc(r.to || '') + '"></div></div>' +
+      '<button class="btn primary" data-act="rep-apply">' + K.t('apply') + '</button>';
+
+    var acct = '<div class="seg">' +
+      [['all', 'kindAll'], ['customer', 'mainOnly'], ['supplier', 'subOnly']].map(function (a) {
+        return '<button class="' + (r.acct === a[0] ? 'on' : '') + '" data-act="rep-acct" data-v="' +
+          a[0] + '">' + K.t(a[1]) + '</button>';
+      }).join('') + '</div>';
+    var type = '<div class="seg">' +
+      [['all', 'kindAll'], ['debt', 'typeIn'], ['payment', 'typeOut']].map(function (a) {
+        return '<button class="' + (r.type === a[0] ? 'on' : '') + '" data-act="rep-type" data-v="' +
+          a[0] + '">' + K.t(a[1]) + '</button>';
+      }).join('') + '</div>';
+
+    var sumCard = '<div class="card repsum">' +
+      '<div class="rowsum"><span class="k">' + K.t('totalIn') + '</span>' +
+      '<span class="v in">' + K.esc(K.money(sum.inSum, cur)) + '</span></div>' +
+      '<div class="rowsum"><span class="k">' + K.t('totalOut') + '</span>' +
+      '<span class="v out">' + K.esc(K.money(sum.outSum, cur)) + '</span></div>' +
+      '<div class="rowsum total"><span class="k">' + K.t('net') + '</span>' +
+      '<span class="v">' + K.esc(K.money(sum.net, cur)) + '</span></div>' +
+      '<div class="rowsum"><span class="k">' + K.t('moves') + '</span>' +
+      '<span class="v num">' + K.num(sum.count, cur).replace(/[^\d.,-]/g, '') + '</span></div></div>';
+
+    var chart;
+    if (!sum.count) {
+      chart = '<div class="card"><h3>' + K.t('chartTitle') + '</h3>' +
+        '<div class="empty"><div class="big">' + K.ic('chart', 28) + '</div>' +
+        '<p>' + K.t('noMovesPeriod') + '</p><span class="hint">' + K.t('noMovesPeriodHint') + '</span></div></div>';
+    } else {
+      chart = '<div class="card"><h3>' + K.t('chartTitle') + ' · ' +
+        K.t(sum.byMonth ? 'byMonth' : 'byDay') + '</h3>' +
+        '<div class="chart" role="img" aria-label="' + K.esc(K.t('chartTitle')) + '">' +
+        '<div class="bars">' + sum.buckets.map(function (b) {
+          var lbl = sum.byMonth ? b.key.slice(5) : String(Number(b.key.slice(8)));
+          return '<div class="buck"><div class="pair">' +
+            '<i class="bin" style="height:' + barPct(b.in, sum.max) + '%"></i>' +
+            '<i class="bout" style="height:' + barPct(b.out, sum.max) + '%"></i>' +
+            '</div><span class="bl">' + K.esc(lbl) + '</span></div>';
+        }).join('') + '</div>' +
+        '<div class="legend"><span><i class="sw in"></i>' + K.t('typeIn') + '</span>' +
+        '<span><i class="sw out"></i>' + K.t('typeOut') + '</span></div></div></div>';
+    }
+
+    var body = '<div class="card"><h3>' + K.t('period') + '</h3>' + chips + dates + '</div>' +
+      '<div class="card"><h3>' + K.t('account') + '</h3>' + acct +
+      '<h3 style="margin-top:12px">' + K.t('moveType') + '</h3>' + type + '</div>' +
+      sumCard + chart;
+
+    return {
+      top: '<button class="circle ghost" data-act="back">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
+        '<div class="who"><div class="txt"><h1>' + K.t('periodReport') + '</h1>' +
+        '<span class="sub">' + K.esc((r.from ? K.fmtDate(r.from) : '…') + ' — ' + (r.to ? K.fmtDate(r.to) : '…')) +
+        '</span></div></div>',
+      body: body,
+      nav: false
+    };
   };
 
   /* ---------------- html preview ---------------- */
