@@ -125,6 +125,10 @@ input,select,textarea{font-family:inherit;font-size:16px}
   white-space:nowrap;flex:0 0 auto;margin-inline-start:auto;letter-spacing:-.2px}
 .sumcard .sumrest .sumline{justify-content:center;gap:6px}
 .sumcard .sumrest .sumline .cname{max-width:none}
+/* 2.30: the balances-summary page carries two sections, main and sub */
+.sumcard .sumsec{padding:2px 0 6px}
+.sumcard .sumsec + .sumsec{border-top:1px solid #e6eefa;margin-top:4px;padding-top:8px}
+.sumcard .sumsec-h{font-size:12.5px;font-weight:800;color:#152238;margin-bottom:2px}
 /* 2.29: the balances card sums every account - one line per currency with in, out, difference */
 .flowcard .flowrow{padding:7px 0;border-top:1px solid #e6eefa}
 .flowcard .flowrow:first-of-type{border-top:0;padding-top:2px}
@@ -1713,7 +1717,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.29',
+    version: '2.30',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -3285,26 +3289,26 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   /* ---------------- debts book (home) ---------------- */
   /* 2.24: the strip is built on its own so the search box can refresh it on every keystroke
      instead of waiting for a full render */
-  /* 2.29: the card sums every account of the tab - all the money that came in (وارد), all the
-     money that went out (صادر) and the difference between them, one line per currency */
+  /* 2.30: the card is the 2.28 one again - the currency chips and, for the currency picked in
+     them, what came in, what went out and the difference. The per-currency table moved to the
+     balances-summary page. */
   K.debtsTotals = function () {
+    var cur = K.ccyActive('debts');
     var rng = K.filtering();
     /* 2.23: while a search is on, the strip above is the total of what the search shows */
     var searchList = S.q ? K.filteredParties() : null;
-    var flow = K.flowSplit(S.tab, rng, searchList);
-    var curs = Object.keys(flow).sort(function (a, b) { return K.curOrder(a) - K.curOrder(b); });
-    var lines = curs.length ? curs.map(function (c) {
-      var f = flow[c], diff = f.in - f.out;
-      return '<div class="flowrow">' +
-        '<div class="fl-name">' + K.esc(K.curName(c)) + '</div>' +
-        '<div class="fl-vals">' +
-        '<div class="fl tot"><span class="lbl">' + K.t('mine') + '</span><b class="amt green">' + K.money(f.in, c) + '</b></div>' +
-        '<div class="fl tot"><span class="lbl">' + K.t('onMe') + '</span><b class="amt red">' + K.money(f.out, c) + '</b></div>' +
-        '<div class="fl tot"><span class="lbl">' + K.t('diffLbl') + '</span><b class="amt ' + K.balCls(diff) + '">' +
-        K.money(diff, c) + '</b></div>' +
-        '</div></div>';
-    }).join('') : '<div class="muted">\u2014</div>';
-    return '<div class="totals flowcard">' + ccyChips('debts', rng, searchList) + lines + '</div>' +
+    var split = K.kindSplit(S.tab, rng, searchList)[cur] || { pos: 0, neg: 0 };
+    var diff = (split.pos || 0) - (split.neg || 0);
+    return '<div class="totals">' + ccyChips('debts', rng, searchList) +
+      '<div class="totrow">' +
+      '<div class="tot"><span class="lbl">' + K.t('mine') + '</span>' +
+      '<span class="amt green">' + K.money(split.pos, cur) + '</span></div>' +
+      '<div class="divider"></div>' +
+      '<div class="tot"><span class="lbl">' + K.t('onMe') + '</span>' +
+      '<span class="amt red">' + K.money(split.neg, cur) + '</span></div>' +
+      '<div class="divider"></div>' +
+      '<div class="tot"><span class="lbl">' + K.t('diffLbl') + '</span>' +
+      '<span class="amt ' + K.balCls(diff) + '">' + K.money(diff, cur) + '</span></div></div></div>' +
       (rng ? '<div class="muted" style="text-align:center;font-size:11.5px;margin:-4px 0 10px">' +
         K.t('periodLabel') + ': ' + K.esc(K.rangeLabel()) + '</div>' : '');
   };
@@ -4030,35 +4034,32 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   };
 
   /* 2.25: the totals of the page follow the search on every keystroke, like the strip */
+  /* 2.30: this page is where the totals live - both sections, main and sub, each with one line
+     per currency: everything that came in, everything that went out, and what is left. */
   K.sumTotals = function () {
-    var all = S.data.parties.filter(function (p) { return p.kind === S.tab && !p.archived; });
     var q = String(S.sq || '').toLowerCase();
-    var shown = q ? all.filter(function (p) { return String(p.name).toLowerCase().indexOf(q) >= 0; }) : all;
-    var split = K.kindSplit(S.tab, null, shown);
-    var curs = Object.keys(split).sort(function (a, b) { return K.curOrder(a) - K.curOrder(b); });
-    function lines(key, cls, sign) {
-      if (!curs.length) { return '<div class="muted">\u2014</div>'; }
-      return curs.map(function (c) {
-        var v = (split[c][key] || 0) * (sign || 1);
-        return '<div class="sumline"><span class="cname">' + K.esc(K.curName(c)) + '</span>' +
-          '<span class="amt ' + cls + '">' + K.money(v, c) + '</span></div>';
-      }).join('');
+    function section(kind, titleKey) {
+      var all = S.data.parties.filter(function (p) { return p.kind === kind && !p.archived; });
+      var shown = q ? all.filter(function (p) { return String(p.name).toLowerCase().indexOf(q) >= 0; }) : all;
+      var flow = K.flowSplit(kind, false, shown);
+      var curs = Object.keys(flow).sort(function (a, b) { return K.curOrder(a) - K.curOrder(b); });
+      var rows = curs.length ? curs.map(function (c) {
+        var f = flow[c], rest = f.in - f.out;
+        return '<div class="flowrow">' +
+          '<div class="fl-name">' + K.esc(K.curName(c)) + '</div>' +
+          '<div class="fl-vals">' +
+          '<div class="fl tot"><span class="lbl">' + K.t('mine') + '</span>' +
+          '<b class="amt green">' + K.money(f.in, c) + '</b></div>' +
+          '<div class="fl tot"><span class="lbl">' + K.t('onMe') + '</span>' +
+          '<b class="amt red">' + K.money(f.out, c) + '</b></div>' +
+          '<div class="fl tot"><span class="lbl">' + K.t('remaining') + '</span>' +
+          '<b class="amt ' + K.balCls(rest) + '">' + K.money(rest, c) + '</b></div>' +
+          '</div></div>';
+      }).join('') : '<div class="muted">\u2014</div>';
+      return '<div class="sumsec"><div class="sumsec-h">' + K.t(titleKey) + '</div>' + rows + '</div>';
     }
-    function restLines() {
-      if (!curs.length) { return '<div class="muted">\u2014</div>'; }
-      return curs.map(function (c) {
-        var v = (split[c].pos || 0) - (split[c].neg || 0);
-        return '<div class="sumline"><span class="cname">' + K.esc(K.curName(c)) + '</span>' +
-          '<span class="amt ' + (v >= 0 ? 'green' : 'red') + '">' + K.money(v, c) + '</span></div>';
-      }).join('');
-    }
-    /* 2.27: in, out, and what is left - the same accounts, three readings */
-    return '<div class="totals sumcard">' +
-      '<div class="sum3">' +
-      '<div class="sumbox"><span class="lbl">' + K.t('mine') + '</span>' + lines('pos', 'green') + '</div>' +
-      '<div class="sumbox"><span class="lbl">' + K.t('onMe') + '</span>' + lines('neg', 'red') + '</div>' +
-      '</div>' +
-      '<div class="sumrest"><span class="lbl">' + K.t('remaining') + '</span>' + restLines() + '</div></div>';
+    return '<div class="totals flowcard sumcard">' +
+      section('customer', 'customersCount') + section('supplier', 'suppliersCount') + '</div>';
   };
 
   K.views.summary = function () {
