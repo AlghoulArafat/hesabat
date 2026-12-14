@@ -1722,7 +1722,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.32',
+    version: '2.33',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -3115,8 +3115,8 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       if (document.getElementById('sheet-root').innerHTML !== '') { return; }
       /* 2.12: the archive swipes between its two lists exactly like the debts tabs */
       if (S.view === 'archive') {
-        /* 2.23: three lists now - debts, cash, accounts - and the swipe goes round them */
-        var archOrder = ['debts', 'cash', 'accounts'];
+        /* 2.33: two lists only - the accounts section was removed in 2.32 */
+        var archOrder = ['debts', 'cash'];
         var ai = archOrder.indexOf(S.archKind);
         if (ai < 0) { ai = 0; }
         S.archKind = archOrder[(ai + (dx < 0 ? 1 : archOrder.length - 1)) % archOrder.length];
