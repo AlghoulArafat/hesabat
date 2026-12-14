@@ -2135,7 +2135,7 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.46',
+    version: '2.47',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -2196,6 +2196,12 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
       summaryTitle: 'إجماليات الحسابات', summaryMain: 'إجماليات الحسابات الرئيسية',
       summarySub: 'إجماليات الحسابات الفرعية', searchAccountName: 'ابحث باسم الحساب',
       allMovements: 'كل المعاملات', reloadPage: 'تحديث الصفحة',
+      sumFilter: 'فلتر التاريخ في الإجماليات',
+      sumOnlyList: 'القائمة بس',
+      sumOnlyListHint: 'الكارت بيفضل على الإجمالي الكلي',
+      sumCardToo: 'الكارت والقائمة',
+      sumCardTooHint: 'الكارت بيتغيّر مع الفترة المختارة',
+      sumFilterPick: 'الفلتر يأثر على إيه؟',
       reloadPageHint: 'بيجيب آخر نسخة من الموقع ويمسح الكاش القديم',
       statement: 'كشف حساب', reportTitle: 'معاينة التقرير', savePdf: 'حفظ PDF',
       reports: 'التقارير', pdfTx: 'سجل المعاملات PDF', pdfBalances: 'الأرصدة PDF',
@@ -2358,6 +2364,12 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
       summaryTitle: 'Account totals', summaryMain: 'Main accounts totals',
       summarySub: 'Sub accounts totals', searchAccountName: 'Search by account name',
       allMovements: 'All movements', reloadPage: 'Refresh page',
+      sumFilter: 'Date filter on the totals page',
+      sumOnlyList: 'The list only',
+      sumOnlyListHint: 'the card stays on the whole total',
+      sumCardToo: 'The card and the list',
+      sumCardTooHint: 'the card follows the chosen period',
+      sumFilterPick: 'What does the filter change?',
       reloadPageHint: 'Fetches the latest web build and drops the old cache',
       statement: 'Statement', reportTitle: 'Report preview', savePdf: 'Save PDF',
       reports: 'Reports', pdfTx: 'Transactions log (PDF)', pdfBalances: 'Balances (PDF)',
@@ -2477,7 +2489,10 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
     locked: false, pinBuf: '', pinMode: 'unlock', pinFirst: '', pinError: '',
     report: null, hide: false, sort: 'balance', archive: false, entryId: null,
     ccy: 'EGP', archKind: 'debts', exporting: false, sq: '',
-    month: 'all', cq: '', pq: '', select: false, picked: {}, closingId: null, padMem: 0, histDepth: 0
+    month: 'all', cq: '', pq: '', select: false, picked: {}, closingId: null, padMem: 0, histDepth: 0,
+    /* 2.47: the totals page has a date filter of its own - it must not move the accounts
+       list's filter, and the accounts filter must not move it */
+    smonth: 'all', sfrom: '', sto: ''
   };
 
   K.t = function (k, vars) {
@@ -2769,6 +2784,30 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
   };
   K.filtering = function () { return !!(S.month && S.month !== 'all'); };
 
+  /* 2.47: the totals page keeps its own date filter, in the same shape as the accounts one */
+  K.sumFiltering = function () { return !!(S.smonth && S.smonth !== 'all'); };
+  K.sumRangeLabel = function () {
+    if (S.smonth === 'range') {
+      var f = S.sfrom ? K.fmtDate(S.sfrom) : '\u2026';
+      var t = S.sto ? K.fmtDate(S.sto) : '\u2026';
+      return f + ' \u2013 ' + t;
+    }
+    return K.monthLabel(S.smonth);
+  };
+  K.sumMatch = function (date) {
+    if (S.smonth === 'range') {
+      var d = String(date || '');
+      if (S.sfrom && d < S.sfrom) { return false; }
+      if (S.sto && d > S.sto) { return false; }
+      return true;
+    }
+    if (!S.smonth || S.smonth === 'all') { return true; }
+    return String(date || '').slice(0, 7) === S.smonth;
+  };
+  /* 2.47: the settings switch - the card either follows the filter or stays on the whole total.
+     'list' is the default the man asked for: the calendar moves the list only. */
+  K.sumCardFollows = function () { return (S.data.settings.sumCard === 'card'); };
+
   /* Arabic-Indic / Persian digits -> ASCII, then parse */
   K.parseNum = function (v, dec) {
     var str = String(v == null ? '' : v);
@@ -3017,10 +3056,10 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
   K.entriesLive = function (pid) {
     return S.data.entries.filter(function (e) { return e.pid === pid && !K.isArchived(e); });
   };
-  K.partyBalance = function (p, inRange) {
+  K.partyBalance = function (p, inRange, match) {
     var b = 0;
     K.entriesLive(p.id).forEach(function (e) {
-      if (inRange && !K.monthMatches(e.date)) { return; }
+      if (inRange && !(match || K.monthMatches)(e.date)) { return; }
       b += (e.type === 'payment' ? -1 : 1) * (Number(e.amount) || 0);
     });
     return Math.round(b * 1000) / 1000;
@@ -3041,27 +3080,27 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
     return out;
   };
   /* one list's own balances: what it is owed and what it owes, per currency */
-  K.kindSplit = function (kind, inRange, list) {
+  K.kindSplit = function (kind, inRange, list, match) {
     var out = {};
     (list || S.data.parties).forEach(function (p) {
       if (p.kind !== kind || p.archived) { return; }
       var c = p.cur || 'EGP';
       if (!out[c]) { out[c] = { pos: 0, neg: 0 }; }
-      var b = K.partyBalance(p, inRange);
+      var b = K.partyBalance(p, inRange, match);
       if (b > 0.004) { out[c].pos += b; } else if (b < -0.004) { out[c].neg += -b; }
     });
     return out;
   };
   /* 2.29: every movement of the accounts in the list - what came in and what went out, per
      currency, not the net balance of each account */
-  K.flowSplit = function (kind, inRange, list) {
+  K.flowSplit = function (kind, inRange, list, match) {
     var out = {};
     (list || S.data.parties).forEach(function (p) {
       if (p.kind !== kind || p.archived) { return; }
       var c = p.cur || 'EGP';
       if (!out[c]) { out[c] = { in: 0, out: 0 }; }
       K.entriesLive(p.id).forEach(function (e) {
-        if (inRange && !K.monthMatches(e.date)) { return; }
+        if (inRange && !(match || K.monthMatches)(e.date)) { return; }
         var amt = Number(e.amount) || 0;
         if (e.type === 'payment') { out[c].out += amt; } else { out[c].in += amt; }
       });
@@ -4629,6 +4668,13 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
         '<div class="t"><div class="n">' + K.t('idleLock') + '</div></div>' +
         '<span class="v">' + K.t(idleMin ? 'minN' : 'idleOff').replace('{n}', String(idleMin || '')) + '</span></div>' : '') +
       '</div>' +
+      /* 2.47: what the totals page's calendar is allowed to move */
+      '<div class="card"><h3>' + K.t('sumFilter') + '</h3>' +
+      '<div class="setrow" data-act="open-sum-card">' +
+      '<span class="ic">' + K.ic('cal', 18) + '</span>' +
+      '<div class="t"><div class="n">' + K.t(K.sumCardFollows() ? 'sumCardToo' : 'sumOnlyList') + '</div>' +
+      '<div class="d">' + K.t(K.sumCardFollows() ? 'sumCardTooHint' : 'sumOnlyListHint') + '</div></div>' +
+      '<span class="v">' + K.ic('back', 16) + '</span></div></div>' +
       '<div class="card"><h3>' + K.t('reports') + '</h3>' +
       '<div class="setrow" data-act="nav" data-view="reports">' +
       '<span class="ic">' + K.ic('chart', 18) + '</span>' +
@@ -4710,7 +4756,9 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
     var q = String(S.sq || '').toLowerCase();
     var shown = q ? all.filter(function (p) { return String(p.name).toLowerCase().indexOf(q) >= 0; }) : all;
     var n = 0;
-    shown.forEach(function (p) { n += K.entriesLive(p.id).length; });
+    shown.forEach(function (p) {
+      K.entriesLive(p.id).forEach(function (e) { if (K.sumMatch(e.date)) { n += 1; } });
+    });
     return '<div class="sec"><h2>' + K.t('allMovements') + ' <span>(' + n + ')</span></h2></div>';
   };
   K.sumList = function () {
@@ -4718,7 +4766,10 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
     var q = String(S.sq || '').toLowerCase();
     var shown = q ? all.filter(function (p) { return String(p.name).toLowerCase().indexOf(q) >= 0; }) : all;
     var items = [];
-    shown.forEach(function (p) { K.entriesLive(p.id).forEach(function (e) { items.push({ p: p, e: e }); }); });
+    /* 2.47: the calendar beside the search box moves this list, and only this list */
+    shown.forEach(function (p) {
+      K.entriesLive(p.id).forEach(function (e) { if (K.sumMatch(e.date)) { items.push({ p: p, e: e }); } });
+    });
     items.sort(function (a, b) {
       if (a.e.date === b.e.date) { return (b.e.ts || 0) - (a.e.ts || 0); }
       return a.e.date < b.e.date ? 1 : -1;
@@ -4734,18 +4785,21 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
     }).join('');
     return rows ? '<div class="list">' + rows + '</div>'
       : '<div class="empty"><div class="big">' + K.ic('list', 28) + '</div><p>' +
-        K.t(S.sq ? 'noResults' : 'noOps') + '</p></div>';
+        K.t(S.sq || K.sumFiltering() ? 'noResults' : 'noOps') + '</p></div>';
   };
 
   K.sumTotals = function () {
     var q = String(S.sq || '').toLowerCase();
+    /* 2.47: the default is that the card stays on the whole total; the settings switch makes it
+       follow the calendar instead */
+    var inRange = K.sumCardFollows();
     function section(kind, titleKey) {
       var all = S.data.parties.filter(function (p) { return p.kind === kind && !p.archived; });
       var shown = q ? all.filter(function (p) { return String(p.name).toLowerCase().indexOf(q) >= 0; }) : all;
-      var flow = K.flowSplit(kind, false, shown);
+      var flow = K.flowSplit(kind, inRange, shown, K.sumMatch);
       /* 2.42: the third number is what is actually available - the sum of the positive
          balances for this currency, the same figure the balances card calls «متاح» */
-      var split = K.kindSplit(kind, null, shown);
+      var split = K.kindSplit(kind, inRange ? true : null, shown, K.sumMatch);
       var curs = Object.keys(flow).sort(function (a, b) { return K.curOrder(a) - K.curOrder(b); });
       var rows = curs.length ? curs.map(function (c) {
         var f = flow[c], avail = (split[c] && split[c].pos) || 0;
@@ -4778,8 +4832,13 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
       '" value="' + K.esc(S.sq) + '">' +
       '<button type="button" class="xbtn' + (S.sq ? '' : ' hide') + '" data-act="clear-search-summary" aria-label="' +
       K.esc(K.t('cancel')) + '">\u00D7</button></div>' +
+      /* 2.47: the same order as the accounts toolbar - the calendar is the one next to the search
+         box, and the camera sits on its left */
+      '<button class="circle ghost' + (K.sumFiltering() ? ' on' : '') + '" data-act="open-sum-month" ' +
+        'aria-label="' + K.esc(K.t('month') + ': ' + K.sumRangeLabel()) + '">' + K.ic('cal', 18) + '</button>' +
       '<button class="circle ghost" data-act="shot" aria-label="' + K.esc(K.t('shotPage')) + '">' +
-        K.ic('camera', 18) + '</button></div>' +
+        K.ic('camera', 18) + '</button>' +
+      '</div>' +
       '<div id="sum-sec">' + K.sumSec() + '</div></div>' +
       '<div id="sum-body" class="shell-scroll">' + K.sumList() + '</div>';
     return {
@@ -5119,7 +5178,24 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
     var m = d.getMonth() + 1;
     return d.getFullYear() + '-' + (m < 10 ? '0' + m : m);
   }
-  A['open-month'] = function () {
+  /* 2.47: the same month sheet serves two pages - the accounts list and the totals page -
+     each with its own state, so moving one never moves the other */
+  var monthTarget = 'list';
+  function monthState() {
+    if (monthTarget === 'sum') { return { m: S.smonth, f: S.sfrom, t: S.sto }; }
+    return { m: S.month, f: S.from, t: S.to };
+  }
+  function monthSet(m, f, t) {
+    if (monthTarget === 'sum') {
+      S.smonth = m; S.sfrom = f || ''; S.sto = t || '';
+      return;
+    }
+    S.month = m; S.from = f || ''; S.to = t || '';
+    S.select = false; S.picked = {};
+  }
+  function monthSheet(target) {
+    monthTarget = target || 'list';
+    var now = monthState();
     var cur = monthKey(0), prev = monthKey(-1);
     function row(key, label, on) {
       return '<div class="setrow" data-act="set-month" data-v="' + key + '">' +
@@ -5127,28 +5203,27 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
         '<div class="t"><div class="n">' + K.esc(label) + '</div></div>' +
         (on ? '<span class="v green">' + K.ic('check', 18) + '</span>' : '') + '</div>';
     }
-    /* every month that actually has data, newest first (the book already knows them) */
     var rest = K.months().filter(function (m) { return m !== cur && m !== prev; });
     var html = '<h2>' + K.t('month') + '</h2>' +
-      row('all', K.t('allMonths'), !S.month || S.month === 'all') +
-      row(cur, K.t('thisMonth') + ' \u00B7 ' + K.monthLabel(cur), S.month === cur) +
-      row(prev, K.t('lastMonth') + ' \u00B7 ' + K.monthLabel(prev), S.month === prev) +
+      row('all', K.t('allMonths'), !now.m || now.m === 'all') +
+      row(cur, K.t('thisMonth') + ' \u00B7 ' + K.monthLabel(cur), now.m === cur) +
+      row(prev, K.t('lastMonth') + ' \u00B7 ' + K.monthLabel(prev), now.m === prev) +
       (rest.length ? '<div class="sec"><h2>' + K.t('month') + '</h2></div>' +
-        rest.map(function (m) { return row(m, K.monthLabel(m), S.month === m); }).join('') : '') +
+        rest.map(function (m) { return row(m, K.monthLabel(m), now.m === m); }).join('') : '') +
       '<div class="sec"><h2>' + K.t('pickRange') + '</h2></div>' +
       '<div>' +
       '<div class="field"><label>' + K.t('rangeFrom') + '</label>' +
-      K.dateBox('r-from', S.month === 'range' ? (S.from || '') : '', 'date-pick') + '</div>' +
+      K.dateBox('r-from', now.m === 'range' ? (now.f || '') : '', 'date-pick') + '</div>' +
       '<div class="field"><label>' + K.t('rangeTo') + '</label>' +
-      K.dateBox('r-to', S.month === 'range' ? (S.to || '') : '', 'date-pick') + '</div></div>' +
+      K.dateBox('r-to', now.m === 'range' ? (now.t || '') : '', 'date-pick') + '</div></div>' +
       '<button class="btn primary" data-act="apply-range">' + K.t('rangeApply') + '</button>' +
       '<button class="btn ghost" data-act="sheet-bg">' + K.t('cancel') + '</button>';
     K.sheet(html);
-  };
+  }
+  A['open-month'] = function () { monthSheet('list'); };
+  A['open-sum-month'] = function () { monthSheet('sum'); };
   A['set-month'] = function (el) {
-    S.month = el.getAttribute('data-v') || 'all';
-    S.from = ''; S.to = '';
-    S.select = false; S.picked = {};
+    monthSet(el.getAttribute('data-v') || 'all', '', '');
     K.closeSheet();
     K.render();
   };
@@ -5157,16 +5232,35 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
     var f = K.parseDMY(rawF), t = K.parseDMY(rawT);
     if ((rawF && !f) || (rawT && !t)) { K.toast(K.t('badDate'), true); return; }
     if (!f && !t) {
-      S.month = 'all'; S.from = ''; S.to = '';
+      monthSet('all', '', '');
     } else {
       if (f && t && f > t) { var x = f; f = t; t = x; }
-      S.month = 'range'; S.from = f; S.to = t;
+      monthSet('range', f, t);
     }
-    S.select = false; S.picked = {};
     K.closeSheet();
     K.render();
   };
 
+  /* 2.47: what the totals page's calendar moves - the list only (default), or the card too */
+  A['open-sum-card'] = function () {
+    function row(v, title, hint) {
+      var on = (K.sumCardFollows() ? 'card' : 'list') === v;
+      return '<div class="setrow" data-act="set-sum-card" data-v="' + v + '">' +
+        '<span class="ic">' + K.ic('cal', 18) + '</span>' +
+        '<div class="t"><div class="n">' + K.esc(title) + '</div><div class="d">' + K.esc(hint) + '</div></div>' +
+        (on ? '<span class="v green">' + K.ic('check', 18) + '</span>' : '') + '</div>';
+    }
+    K.sheet('<h2>' + K.t('sumFilterPick') + '</h2>' +
+      row('list', K.t('sumOnlyList'), K.t('sumOnlyListHint')) +
+      row('card', K.t('sumCardToo'), K.t('sumCardTooHint')) +
+      '<button class="btn ghost" data-act="sheet-bg">' + K.t('cancel') + '</button>');
+  };
+  A['set-sum-card'] = function (el) {
+    S.data.settings.sumCard = el.getAttribute('data-v') === 'card' ? 'card' : 'list';
+    K.persist();
+    K.closeSheet();
+    K.render();
+  };
 
   /* ---------- 2.38: the period report filters ---------- */
   A['open-period'] = function () {
