@@ -964,6 +964,17 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 #app.fixed .head-block{flex:none;position:static;top:auto}
 .shell-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;
   scrollbar-width:none;-ms-overflow-style:none}
+/* 2.45: the top edge of a scrolled list fades into the header instead of showing half a row.
+   It is a sticky pseudo-element inside the scroller: it rides the top edge, takes no space
+   (negative margin), and is invisible until the box is actually scrolled. */
+.shell-scroll::before{content:'';position:sticky;top:0;display:block;height:var(--sp-x14);
+  margin-bottom:calc(-1 * var(--sp-x14));z-index:3;pointer-events:none;opacity:0;
+  background:linear-gradient(to bottom, var(--c-page), transparent);transition:opacity .12s linear}
+.shell-scroll.scrolled::before{opacity:1}
+/* 2.45: the accounts book floats a round + button over the bottom of the list, so the list
+   keeps a strip clear under its last row - the last account is reachable and never sits
+   behind the button */
+#app.fixed #list-body{padding-bottom:calc(var(--sp-x40) + var(--sp-x30))}
 /* 2.42: a settings row the phone cannot honour: still readable, clearly off */
 .setrow.off{opacity:.55}
 .setrow.off .v{color:var(--c-text-3)}
@@ -2105,7 +2116,7 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.44',
+    version: '2.45',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -3295,6 +3306,18 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
         cv.addEventListener('animationend', function () { cv.classList.remove('slide-' + slide); });
       }
     }
+    /* 2.45: a scrolled list gets a soft fade at its top edge, so a row is never left cut in
+       half under the section row. The class is only on while the box is scrolled. */
+    var scrollers = app.querySelectorAll('.shell-scroll');
+    for (var si = 0; si < scrollers.length; si++) {
+      (function (sc) {
+        var upd = function () {
+          if (sc.scrollTop > 2) { sc.classList.add('scrolled'); } else { sc.classList.remove('scrolled'); }
+        };
+        sc.addEventListener('scroll', upd, { passive: true });
+        upd();
+      })(scrollers[si]);
+    }
     /* 2.12: the search row sticks right under the top bar, whatever its height */
     var tb = app.querySelector('.topbar');
     if (tb) { document.documentElement.style.setProperty('--topbar-h', tb.offsetHeight + 'px'); }
@@ -3953,7 +3976,9 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
          sticky block, so the tabs stay on top and nothing is painted over anything */
       body: '<div class="head-block">' + tabs +
         '<div id="totals-box">' + totals + '</div>' + pills + toolbar + sec + '</div>' +
-        '<div id="list-body">' + K.listBody() + '</div>',
+        /* 2.45: the accounts list scrolls in its own box, like the movements do - a shop with
+           thirty accounts must still reach the last one */
+        '<div id="list-body" class="shell-scroll">' + K.listBody() + '</div>',
       nav: 'debts',
       /* 2.44: the page itself never scrolls - the header, the tabs, the balances card, the
          search row and the section row stay put. The account list is left at its natural
