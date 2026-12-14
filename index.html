@@ -90,7 +90,7 @@
   --sp-x30:30px;
   --sp-x40:40px;
   /* radii: 6, 10, 12, 14 and a pill */
-  --r-1:6px;--r-2:10px;--r-3:12px;--r-4:14px;--r-pill:999px;
+  --r-1:6px;--r-2:10px;--r-3:12px;--r-4:14px;--r-sheet:18px;--r-pill:999px;
   /* shadows: three levels, plus the brand, dark and upward ones */
   --sh-1:0 1px 3px rgba(21,34,56,.05);
   --sh-2:0 1px 3px rgba(21,34,56,.1);
@@ -204,7 +204,14 @@ body{
   font-variant-numeric:tabular-nums;-webkit-font-feature-settings:"tnum" 1;-webkit-text-size-adjust:100%;overscroll-behavior-y:contain;
 }
 /* 2.11: the page never zooms and never pans sideways - it fits the screen like a native app */
-html,body{overflow-x:hidden;touch-action:manipulation}
+/* 2.43: only html carries the overflow now. With overflow-x on the BODY too, the body became
+   a scroll container of its own (height:100%, content taller than it) and the document stayed
+   exactly one screen tall - so the page was scrolled by an inner box whose scrollbar the
+   WebView draws itself, and the CSS could not take it away. With the body left visible the
+   document is the scroller again: the WebView's own scrollbar is off in MainActivity
+   (setVerticalScrollBarEnabled(false)) and window.scrollTo works. */
+html{overflow-x:hidden;touch-action:manipulation}
+body{touch-action:manipulation}
 #app,.content,.sheet,.formbody,.list,.nav,.actionbar,.topbar{touch-action:manipulation}
 
 #app{min-height:100%;display:flex;flex-direction:column}
@@ -468,6 +475,11 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-3)}
   display:flex;align-items:baseline;max-width:100%;overflow:hidden}
 .op .when .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .op .when .sep,.op .when .tm{flex:0 0 auto;white-space:nowrap}
+/* 2.43: the date and the hour live on their own line under the name, so the first line is
+   only the name and the amount - nothing squeezes the name any more, and nothing of the
+   date can land on the amount's side of the row */
+.op .dt{font-size:var(--fs-1);color:var(--c-text-3);margin-top:var(--sp-2);max-width:100%;
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 2.35: with the embedded font the balance line no longer fitted beside the amount on a
    320 screen, so it takes a full-width second line of its own - indented to sit under the
    date, one line, never wrapping. */
@@ -524,7 +536,10 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-3)}
 
 /* ---------- sheets ---------- */
 .sheet-wrap{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;background:rgba(12,26,48,.42)}
-.sheet{background:var(--c-surface);width:100%;border-radius:var(--r-pill) var(--r-pill) 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;animation:up .18s ease-out}
+/* 2.43: the roof of every sheet is a normal bottom-sheet corner now. --r-pill (999px) drew a
+   dome over the whole width, and that dome was the "white arc" the client kept seeing - it
+   was never the scrollbar. One rule, so every sheet in the app changes together. */
+.sheet{background:var(--c-surface);width:100%;border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;animation:up .18s ease-out}
 @keyframes up{from{transform:translateY(14px);opacity:.6}to{transform:none;opacity:1}}
 .sheet h2{font-size:var(--fs-3);margin:0 0 var(--sp-12);font-weight:700}
 .sheet .grab{width:38px;height:4px;border-radius:var(--r-1);background:var(--c-line-4);margin:0 auto var(--sp-12)}
@@ -758,7 +773,7 @@ input,select,textarea{font-family:inherit;font-size:var(--fs-3)}
   .toolbar .addbtn{display:none}
   .topbar .addtop{display:flex;width:30px;height:30px;background:var(--c-brand);color:var(--c-surface);flex:0 0 auto}
   .topbar .addtop .svg-ic{width:17px;height:17px}
-  .sheet{max-height:100vh;border-radius:var(--r-4) var(--r-4) 0 0;padding-top:var(--sp-8)}
+  .sheet{max-height:100vh;border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding-top:var(--sp-8)}
   .sheet.hasfoot{height:100vh}
   .sheet .grab{display:none}
   .sheet h2{font-size:var(--fs-2);margin-bottom:var(--sp-8)}
@@ -935,7 +950,12 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
 html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 ::-webkit-scrollbar{display:none;width:0;height:0;background:transparent}
 ::-webkit-scrollbar-track,::-webkit-scrollbar-thumb,::-webkit-scrollbar-corner{display:none;background:transparent}
-.sheet,.formbody,.chart .bars,#app,.content,.list,[data-scroll]{scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain}
+/* 2.43: overscroll-behavior:contain on .list / #app / .content stopped the page scrolling
+   dead. .list is overflow:hidden, so it IS a scroll container that cannot be scrolled: with
+   contain on it every gesture inside a list stopped there and never reached the body - the
+   only scroller this app has - so no page moved. It stays on the boxes that really scroll. */
+.sheet,.formbody,.chart .bars,#app,.content,.list,[data-scroll]{scrollbar-width:none;-ms-overflow-style:none}
+.sheet,.formbody,.chart .bars{overscroll-behavior:contain}
 /* 2.42: a settings row the phone cannot honour: still readable, clearly off */
 .setrow.off{opacity:.55}
 .setrow.off .v{color:var(--c-text-3)}
@@ -2077,7 +2097,7 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.42',
+    version: '2.43',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -3743,13 +3763,15 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
     var act = K.ccyActive(kind || 'debts');
     if (list.length < 2) { return ''; }
     return '<div class="ccy">' + list.map(function (c) {
+      /* 2.43: the chip carries the same figure as the card under it - «متاح», the positive
+         balances of that currency - and never the net difference it used to show */
       var bal;
       if (kind === 'cash') {
         var t = cashTotalsFor(c);
         bal = t.in - t.out;
       } else {
         var sp = K.kindSplit(S.tab, rng, parties)[c] || { pos: 0, neg: 0 };
-        bal = sp.pos - sp.neg;
+        bal = sp.pos;
       }
       return '<button class="' + (c === act ? 'on' : '') + '" data-act="set-ccy" data-v="' + c + '">' +
         '<span class="cs">' + K.esc(K.curSym(c)) + '</span>' +
@@ -4010,14 +4032,18 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
         var e = o.e;
         var pay = e.type === 'payment';
         var act = S.select ? 'pick-entry' : 'open-entry-detail';
+        /* 2.43: the same shape as the summary - a title on the first line with the amount
+           (the note, or the direction when the movement has none), the date and the hour
+           on the second line under it */
+        var title = e.note ? e.note : K.t(pay ? 'gave' : 'took');
         return '<div class="op' + (S.select && S.picked[e.id] ? ' picked' : '') + '" data-act="' + act +
           '" data-id="' + K.esc(e.id) + '">' +
           (S.select ? pickMark(e.id) : '') +
           '<div class="mark ' + (pay ? 'out' : 'in') + '">' + K.ic(pay ? 'minus' : 'plus', 18) + '</div>' +
-          '<div class="body"><div class="when"><span class="tm">' + K.esc(K.when(e.date, e.ts)) + '</span></div>' +
-          (e.note ? '<div class="nt">' + K.esc(e.note) + '</div>' : '') + '</div>' +
+          '<div class="body"><div class="when"><span class="nm">' + K.esc(title) + '</span></div>' +
+          '<div class="dt"><span class="tm">' + K.esc(K.when(e.date, e.ts)) + '</span></div></div>' +
           '<div class="val"><div class="a ' + (pay ? 'red' : 'green') + '">' + K.money(e.amount, cur) + '</div>' +
-          '<div class="t">' + K.t(pay ? 'gave' : 'took') + '</div></div>' +
+          (e.note ? '<div class="t">' + K.t(pay ? 'gave' : 'took') + '</div>' : '') + '</div>' +
           '<div class="bal">' + K.t('balance') + ' ' + K.money(o.bal, cur) + '</div></div>';
       }).join('') + '</div>';
     }
@@ -4590,8 +4616,10 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
     var rows = items.map(function (it) {
       var e = it.e, pay = e.type === 'payment', cur = e.cur || it.p.cur || 'EGP';
       return '<div class="op"><div class="mark ' + (pay ? 'out' : 'in') + '">' + K.ic(pay ? 'minus' : 'plus', 18) + '</div>' +
-        '<div class="body"><div class="when"><span class="nm">' + K.esc(it.p.name) + '</span>' +
-        '<span class="sep"> \u00B7 </span><span class="tm">' + K.esc(K.when(e.date, e.ts)) + '</span></div>' +
+        '<div class="body"><div class="when"><span class="nm">' + K.esc(it.p.name) + '</span></div>' +
+        /* 2.43: the name and the amount share the first line, the date and the hour take
+           the second one - they used to sit beside the name and squeeze it to nothing */
+        '<div class="dt"><span class="tm">' + K.esc(K.when(e.date, e.ts)) + '</span></div>' +
         (e.note ? '<div class="nt">' + K.esc(e.note) + '</div>' : '') + '</div>' +
         '<div class="val"><div class="a ' + (pay ? 'red' : 'green') + '">' + K.money(e.amount, cur) + '</div>' +
         '<div class="t">' + K.t(pay ? 'gave' : 'took') + '</div></div></div>';
@@ -5547,7 +5575,11 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
   A['save-party'] = function (form) {
     var name = String(val('f-name') || '').trim();
     if (!name) { K.toast(K.t('required'), true); return; }
-    if (!K.parseDMY(val('f-date'))) { K.toast(K.t('badDate'), true); return; }
+    /* 2.43: the date box only exists on the new-account form. Editing an account read an
+       input that is not in that form, got an empty string, and refused the save with
+       «badDate» - so no account could ever be edited. */
+    var dateEl = document.getElementById('f-date');
+    if (dateEl && !K.parseDMY(dateEl.value)) { K.toast(K.t('badDate'), true); return; }
     var id = form.getAttribute('data-id');
     var kind = form.getAttribute('data-kind');
     var phone = String(val('f-phone') || '').trim();
