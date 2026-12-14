@@ -956,6 +956,14 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
    only scroller this app has - so no page moved. It stays on the boxes that really scroll. */
 .sheet,.formbody,.chart .bars,#app,.content,.list,[data-scroll]{scrollbar-width:none;-ms-overflow-style:none}
 .sheet,.formbody,.chart .bars{overscroll-behavior:contain}
+/* 2.44: a list page is a fixed shell. The header, the tabs, the balances card, the search row,
+   the section row and the bottom nav never move; the list under them is the only thing that
+   scrolls, and it is the only place overscroll-behavior belongs (it really scrolls). */
+#app.fixed{height:100%;overflow:hidden}
+#app.fixed .content{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+#app.fixed .head-block{flex:none;position:static;top:auto}
+.shell-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:none;-ms-overflow-style:none}
 /* 2.42: a settings row the phone cannot honour: still readable, clearly off */
 .setrow.off{opacity:.55}
 .setrow.off .v{color:var(--c-text-3)}
@@ -2097,7 +2105,7 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.43',
+    version: '2.44',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -3274,6 +3282,9 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
       (v.fab.attrs || '') + '>' + K.ic(v.fab.icon || 'plus', 18) + '<span>' + K.esc(v.fab.label || '') + '</span></button>' : '';
     var slide = S.slide || '';
     S.slide = '';
+    /* 2.44: a list page is a fixed shell - the page itself never scrolls, the list inside it
+       does. Every other page keeps the ordinary document scroll. */
+    app.className = v.shell ? 'fixed' : '';
     app.innerHTML = top + (v.tabs || '') +
       '<div class="content' + (v.nav === false ? ' nonav' : '') + (bar ? ' withbar' : '') +
       (slide ? ' slide-' + slide : '') + (viewChanged ? ' view-in' : '') + '">' + v.body + '</div>' +
@@ -3571,7 +3582,9 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
         var sbox = document.getElementById('sum-totals');
         if (sbox && K.sumTotals) { sbox.innerHTML = K.sumTotals(); }
         var sb = document.getElementById('sum-body');
-        if (sb && K.sumBody) { sb.innerHTML = K.sumBody(); }
+        if (sb && K.sumList) { sb.innerHTML = K.sumList(); }
+        var ss = document.getElementById('sum-sec');
+        if (ss && K.sumSec) { ss.innerHTML = K.sumSec(); }
       } else if (act === 'search-party') {
         /* 2.19: the note search inside an account replaces the rows only, so the field keeps
            the focus and the keyboard stays up */
@@ -3942,6 +3955,10 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
         '<div id="totals-box">' + totals + '</div>' + pills + toolbar + sec + '</div>' +
         '<div id="list-body">' + K.listBody() + '</div>',
       nav: 'debts',
+      /* 2.44: the page itself never scrolls - the header, the tabs, the balances card, the
+         search row and the section row stay put. The account list is left at its natural
+         height (no inner scroll) until the user asks for it. */
+      shell: true,
       actionbar: S.select
         ? selBar(Object.keys(S.picked).length, 'archive-selected-parties', 'delete-selected-parties')
         : null,
@@ -4089,16 +4106,17 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
       top: '<button class="circle ghost" data-act="back">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
         '<div class="who"><div class="txt"><h1>' + K.esc(p.name) + '</h1>' +
         '<span class="sub">' + K.t(p.kind === 'customer' ? 'customers' : 'suppliers') + ' · ' + K.esc(K.curName(cur)) + '</span></div></div>',
-      body: card + '<div class="sec"><h2>' + K.t('operations') + ' <span>(' +
+      body: '<div class="head-block">' + card + '<div class="sec"><h2>' + K.t('operations') + ' <span>(' +
         (pq ? rows.shown + ' / ' + rows.total : rows.total) + ')</span></h2>' +
         (S.select ? '<button class="tinybtn" data-act="cancel-select">' + K.t('cancelSelect') + '</button>' : '') + '</div>' +
         (entries.length ? '<div class="toolbar">' + selBtn() + '<div class="searchbox">' + K.ic('search', 17) +
           '<input data-act="search-party" type="text" placeholder="' + K.esc(K.t('searchNote')) +
           '" value="' + K.esc(S.pq || '') + '">' +
           '<button type="button" class="xbtn' + (S.pq ? '' : ' hide') + '" data-act="clear-search-party" aria-label="' +
-          K.esc(K.t('cancel')) + '">×</button></div></div>' : '') +
-        '<div id="party-body">' + list + '</div>',
+          K.esc(K.t('cancel')) + '">×</button></div></div>' : '') + '</div>' +
+        '<div id="party-body" class="shell-scroll">' + list + '</div>',
       nav: false,
+      shell: true,
       actionbar: S.select
         ? selBar(pickedCount, 'archive-selected-entries', 'delete-selected-entries')
         : '<div class="actionbar">' +
@@ -4270,8 +4288,9 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
       top: storeTop(K.t('cashBook')),
       /* 2.12: the search sits under أرشيف المعاملات and إنهاء المعاملات */
       body: '<div class="head-block">' + totals + balance + pills + toolbar + sec + '</div>' +
-        '<div id="cash-body">' + K.cashRows() + '</div>',
+        '<div id="cash-body" class="shell-scroll">' + K.cashRows() + '</div>',
       nav: 'cash',
+      shell: true,
       actionbar: S.select
         ? selBar(pickedCount, 'archive-selected-cash', 'delete-selected-cash')
         : '<div class="actionbar withnav">' +
@@ -4624,15 +4643,47 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
         '<div class="val"><div class="a ' + (pay ? 'red' : 'green') + '">' + K.money(e.amount, cur) + '</div>' +
         '<div class="t">' + K.t(pay ? 'gave' : 'took') + '</div></div></div>';
     }).join('');
-    return '<div class="sec"><h2>' + K.t('allMovements') + ' <span>(' + items.length + ')</span></h2></div>' +
-      (rows ? '<div class="list">' + rows + '</div>'
-        : '<div class="empty"><div class="big">' + K.ic('list', 28) + '</div><p>' +
-          K.t(S.sq ? 'noResults' : 'noOps') + '</p></div>');
+    /* 2.44: the section row and the list are built apart - the title stays pinned with the
+       rest of the header and only the rows scroll */
+    return K.sumSec() + K.sumList();
   };
 
   /* 2.25: the totals of the page follow the search on every keystroke, like the strip */
   /* 2.30: this page is where the totals live - both sections, main and sub, each with one line
      per currency: everything that came in, everything that went out, and what is left. */
+  /* 2.44: the title with its counter, and the rows under it */
+  K.sumSec = function () {
+    var all = S.data.parties.filter(function (p) { return p.kind === S.tab && !p.archived; });
+    var q = String(S.sq || '').toLowerCase();
+    var shown = q ? all.filter(function (p) { return String(p.name).toLowerCase().indexOf(q) >= 0; }) : all;
+    var n = 0;
+    shown.forEach(function (p) { n += K.entriesLive(p.id).length; });
+    return '<div class="sec"><h2>' + K.t('allMovements') + ' <span>(' + n + ')</span></h2></div>';
+  };
+  K.sumList = function () {
+    var all = S.data.parties.filter(function (p) { return p.kind === S.tab && !p.archived; });
+    var q = String(S.sq || '').toLowerCase();
+    var shown = q ? all.filter(function (p) { return String(p.name).toLowerCase().indexOf(q) >= 0; }) : all;
+    var items = [];
+    shown.forEach(function (p) { K.entriesLive(p.id).forEach(function (e) { items.push({ p: p, e: e }); }); });
+    items.sort(function (a, b) {
+      if (a.e.date === b.e.date) { return (b.e.ts || 0) - (a.e.ts || 0); }
+      return a.e.date < b.e.date ? 1 : -1;
+    });
+    var rows = items.map(function (it) {
+      var e = it.e, pay = e.type === 'payment', cur = e.cur || it.p.cur || 'EGP';
+      return '<div class="op"><div class="mark ' + (pay ? 'out' : 'in') + '">' + K.ic(pay ? 'minus' : 'plus', 18) + '</div>' +
+        '<div class="body"><div class="when"><span class="nm">' + K.esc(it.p.name) + '</span></div>' +
+        '<div class="dt"><span class="tm">' + K.esc(K.when(e.date, e.ts)) + '</span></div>' +
+        (e.note ? '<div class="nt">' + K.esc(e.note) + '</div>' : '') + '</div>' +
+        '<div class="val"><div class="a ' + (pay ? 'red' : 'green') + '">' + K.money(e.amount, cur) + '</div>' +
+        '<div class="t">' + K.t(pay ? 'gave' : 'took') + '</div></div></div>';
+    }).join('');
+    return rows ? '<div class="list">' + rows + '</div>'
+      : '<div class="empty"><div class="big">' + K.ic('list', 28) + '</div><p>' +
+        K.t(S.sq ? 'noResults' : 'noOps') + '</p></div>';
+  };
+
   K.sumTotals = function () {
     var q = String(S.sq || '').toLowerCase();
     function section(kind, titleKey) {
@@ -4673,9 +4724,11 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
       '<input data-act="search-summary" type="text" placeholder="' + K.esc(K.t('searchAccountName')) +
       '" value="' + K.esc(S.sq) + '">' +
       '<button type="button" class="xbtn' + (S.sq ? '' : ' hide') + '" data-act="clear-search-summary" aria-label="' +
-      K.esc(K.t('cancel')) + '">\u00D7</button></div></div></div>' +
-      '<div id="sum-body">' + K.sumBody() + '</div>';
+      K.esc(K.t('cancel')) + '">\u00D7</button></div></div>' +
+      '<div id="sum-sec">' + K.sumSec() + '</div></div>' +
+      '<div id="sum-body" class="shell-scroll">' + K.sumList() + '</div>';
     return {
+      shell: true,
       top: '<button class="circle ghost" data-act="back-summary">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
         '<div class="who"><div class="txt"><h1>' + K.t(isCust ? 'summaryMain' : 'summarySub') + '</h1>' +
         '<span class="sub">' + K.t('summaryTitle') + '</span></div></div>' +
