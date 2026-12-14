@@ -1778,6 +1778,25 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
       bridge('pdf', ok ? 'ok' : 'err:print');
       return 'started';
     },
+    /* 2.46: the long screenshot. A browser cannot write to a gallery, so the same PNG is
+       offered to the share sheet when the browser supports sharing files, and downloaded
+       otherwise - one of the two always happens. */
+    saveImage: function (base64, name) {
+      var blob = b64ToBlob(base64, 'image/png');
+      var file = null;
+      try { file = new File([blob], name || 'hesabat.png', { type: 'image/png' }); } catch (e) { file = null; }
+      var canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share);
+      if (canShare) {
+        try {
+          navigator.share({ files: [file] }).then(function () { bridge('image', 'ok'); },
+            function () { download(blob, name); bridge('image', 'ok'); });
+          return 'started';
+        } catch (e) { }
+      }
+      download(blob, name);
+      bridge('image', 'ok');
+      return 'ok';
+    },
     saveFile: function (base64, name, mime) {
       download(b64ToBlob(base64, mime), name || 'hesabat.bin');
       bridge('file', 'ok');
@@ -2116,7 +2135,7 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.45',
+    version: '2.46',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -2196,6 +2215,7 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
       bioNoSensor: 'الجهاز ده مفيهوش بصمة أو وش',
       bioOld: 'الإصدار ده من أندرويد أقدم من 9، فالبصمة مش متاحة — الرقم السري شغال',
       bioError: 'البصمة مش متاحة دلوقتي — الرقم السري شغال', idleLock: 'القفل بعد خمول', idleOff: 'مقفول', minN: '{n} دقيقة',
+      shotPage: 'تصوير الصفحة', shotWorking: 'بجهّز الصورة...', shotSaved: 'الصورة اتحفظت', shotFailed: 'مقدرتش أعمل الصورة',
       backup: 'نسخة احتياطية', backupDrive: 'نسخة احتياطية إلى درايف',
       restore: 'استرجاع من ملف', restorePrev: 'استرجاع النسخة السابقة',
       backupHint: 'يفتح اختيار المكان، اختر Google Drive ثم احفظ',
@@ -2357,6 +2377,7 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
       bioNoSensor: 'This phone has no fingerprint or face sensor',
       bioOld: 'This Android is older than 9, so the fingerprint is not available - the PIN works',
       bioError: 'The fingerprint is not available right now - the PIN works', idleLock: 'Lock after idle', idleOff: 'off', minN: '{n} min',
+      shotPage: 'Capture the page', shotWorking: 'Preparing the image...', shotSaved: 'Image saved', shotFailed: 'Could not make the image',
       backup: 'Backup', backupDrive: 'Backup to Drive',
       restore: 'Restore from file', restorePrev: 'Restore previous version',
       backupHint: 'A picker opens: choose Google Drive, then save',
@@ -2476,6 +2497,8 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
     bank: '<path d="M3 9.6 12 4l9 5.6"/><path d="M5.4 11v6.6M9.8 11v6.6M14.2 11v6.6M18.6 11v6.6"/><path d="M3 20.4h18"/>',
     shop: '<path d="M3.6 9.4h16.8V20a1 1 0 0 1-1 1H4.6a1 1 0 0 1-1-1z"/><path d="M2.6 9.4 4.7 4.2a1 1 0 0 1 .9-.6h12.8a1 1 0 0 1 .9.6l2.1 5.2"/><path d="M9.2 21v-5.2h5.6V21"/>',
     eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    /* 2.46: the long screenshot button */
+    camera: '<path d="M4 8.4h3.1l1.5-2.2h6.8l1.5 2.2H20a1.5 1.5 0 0 1 1.5 1.5v8.1A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9.9A1.5 1.5 0 0 1 4 8.4z"/><circle cx="12" cy="13.6" r="3.3"/>',
     eyeoff: '<path d="M4 4l16 16"/><path d="M9.9 5.9A9.6 9.6 0 0 1 12 5.8c6 0 9.5 6.2 9.5 6.2a16 16 0 0 1-3 3.7"/><path d="M6.4 7.6A16 16 0 0 0 2.5 12S6 18.2 12 18.2c1.4 0 2.6-.3 3.7-.8"/><path d="M10.2 10.3a2.8 2.8 0 0 0 3.7 3.7"/>',
     search: '<circle cx="11" cy="11" r="6.4"/><path d="M20 20l-4.3-4.3"/>',
     filter: '<path d="M4 6.5h16M7 12h10M10 17.5h4"/>',
@@ -3954,6 +3977,9 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
       '<button type="button" class="xbtn' + (S.q ? '' : ' hide') + '" data-act="clear-search" aria-label="' +
       K.esc(K.t('cancel')) + '">×</button></div>' +
       monthChip() + sortBtn() +
+      /* 2.46: the long screenshot, beside the filter and the date */
+      '<button class="circle ghost" data-act="shot" aria-label="' + K.esc(K.t('shotPage')) + '">' +
+        K.ic('camera', 18) + '</button>' +
       /* 2.22: the preview follows the tab - main accounts on one tab, sub accounts on the other */
       '<button class="circle ghost" data-act="pdf-balances" data-kind="' + S.tab + '" aria-label="' +
         K.esc(K.t(isCust ? 'mainAccountsReport' : 'subAccountsReport')) + '">' + K.ic('file', 19) + '</button>' +
@@ -4299,7 +4325,9 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
       '<input data-act="search-cash" type="text" placeholder="' + K.esc(K.t('searchCashPh')) + '" value="' + K.esc(S.cq) + '">' +
       '<button type="button" class="xbtn' + (S.cq ? '' : ' hide') + '" data-act="clear-search-cash" aria-label="' +
       K.esc(K.t('cancel')) + '">×</button></div>' +
-      monthChip() + '</div>';
+      monthChip() +
+      '<button class="circle ghost" data-act="shot" aria-label="' + K.esc(K.t('shotPage')) + '">' +
+        K.ic('camera', 18) + '</button>' + '</div>';
     toolbar = '<div class="toolbar">' + selBtn() + toolbar.replace('<div class="toolbar">', '');
     var pills = '<div class="pills">' +
       '<button data-act="open-archive" data-kind="cash">' + K.ic('archive', 16) + K.t('archive') + '</button>' +
@@ -4749,7 +4777,9 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
       '<input data-act="search-summary" type="text" placeholder="' + K.esc(K.t('searchAccountName')) +
       '" value="' + K.esc(S.sq) + '">' +
       '<button type="button" class="xbtn' + (S.sq ? '' : ' hide') + '" data-act="clear-search-summary" aria-label="' +
-      K.esc(K.t('cancel')) + '">\u00D7</button></div></div>' +
+      K.esc(K.t('cancel')) + '">\u00D7</button></div>' +
+      '<button class="circle ghost" data-act="shot" aria-label="' + K.esc(K.t('shotPage')) + '">' +
+        K.ic('camera', 18) + '</button></div>' +
       '<div id="sum-sec">' + K.sumSec() + '</div></div>' +
       '<div id="sum-body" class="shell-scroll">' + K.sumList() + '</div>';
     return {
