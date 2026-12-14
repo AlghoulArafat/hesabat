@@ -66,7 +66,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .tabs{display:flex;gap:clamp(8px, 3vw, 18px);padding:0 4px 2px;background:#fff;box-shadow:0 1px 0 #e6eefa;
   overflow:visible;flex-wrap:nowrap;min-width:0}
 .tabs button{background:none;border:0;padding:10px 2px 9px;font-weight:700;font-size:clamp(12.5px, 3.5vw, 14.5px);
-  color:#7c8dab;position:relative;white-space:nowrap;min-width:0}
+  color:#556884;position:relative;white-space:nowrap;min-width:0}
 /* 2.32: the archive tabs slide their underline to the picked section */
 .tabs.arch{position:relative}
 .tabs.arch .tabind{position:absolute;bottom:0;left:0;height:3px;border-radius:3px 3px 0 0;background:#1a73e8;
@@ -104,27 +104,27 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .tabs .tabact span{font-weight:700}
 .totals .tot{flex:1;text-align:center;min-width:0}
 .totals .divider{width:1px;background:#e6eefa;margin:2px 6px}
-.totals .lbl{font-size:12px;color:#7c8dab;display:block;margin-bottom:3px;white-space:nowrap}
+.totals .lbl{font-size:12px;color:#556884;display:block;margin-bottom:3px;white-space:nowrap}
 /* 2.28: a big amount keeps its currency symbol on the same line and shrinks a little
    instead of splitting the symbol onto a line of its own */
 .totals .amt{font-size:clamp(14px,4.8vw,19px);font-weight:800;font-variant-numeric:tabular-nums;
   letter-spacing:-.3px;display:block;white-space:nowrap}
-.totals .extra{font-size:11px;color:#8fa0bd;margin-top:3px;font-variant-numeric:tabular-nums}
+.totals .extra{font-size:11px;color:#5a6e8b;margin-top:3px;font-variant-numeric:tabular-nums}
 /* 2.27: the remaining balance sits inside the cash card */
 .totals .cashbal{border-top:1px solid #e6eefa;margin-top:10px;padding-top:8px;text-align:center}
-.totals .cashbal .lbl{display:inline;font-size:12px;color:#7c8dab;margin:0 4px 0 0}
+.totals .cashbal .lbl{display:inline;font-size:12px;color:#556884;margin:0;margin-inline-end:7px}
 .totals .cashbal .amt{display:inline;font-size:17px}
 /* 2.27: the totals page card - in, out, and what is left - and it holds big numbers */
 .sumcard .sum3{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sumcard .sumbox{min-width:0;padding:2px 6px}
 .sumcard .sumbox:first-child{border-inline-end:1px solid #e6eefa}
 .sumcard .sumrest{border-top:1px solid #e6eefa;margin-top:10px;padding-top:8px;text-align:center}
-.sumcard .sumrest .lbl{display:block;font-size:12px;color:#7c8dab;margin-bottom:2px}
+.sumcard .sumrest .lbl{display:block;font-size:12px;color:#556884;margin-bottom:2px}
 /* 2.28: the currency name is never cut - the line wraps and the amount takes the next
    line (or shrinks a little) instead of squeezing the name into an ellipsis */
 .sumcard .sumline{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;
   gap:1px 6px;font-size:12.5px;margin-top:5px;min-width:0}
-.sumcard .sumline .cname{color:#8fa0bd;font-weight:700;white-space:normal;overflow:visible;
+.sumcard .sumline .cname{color:#5a6e8b;font-weight:700;white-space:normal;overflow:visible;
   text-overflow:clip;flex:0 0 auto;word-break:break-word}
 .sumcard .sumline .amt{font-size:clamp(11px,3.5vw,15px);font-weight:800;font-variant-numeric:tabular-nums;
   white-space:nowrap;flex:0 0 auto;margin-inline-start:auto;letter-spacing:-.2px}
@@ -137,17 +137,17 @@ input,select,textarea{font-family:inherit;font-size:16px}
 /* 2.29: the balances card sums every account - one line per currency with in, out, difference */
 .flowcard .flowrow{padding:7px 0;border-top:1px solid #e6eefa}
 .flowcard .flowrow:first-of-type{border-top:0;padding-top:2px}
-.flowcard .fl-name{font-size:12px;color:#7c8dab;font-weight:700;margin-bottom:3px}
+.flowcard .fl-name{font-size:12px;color:#556884;font-weight:700;margin-bottom:3px}
 .flowcard .fl-vals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .flowcard .fl{min-width:0;text-align:center}
-.flowcard .fl span{display:block;font-size:10.5px;color:#8fa0bd;margin-bottom:1px}
+.flowcard .fl span{display:block;font-size:10.5px;color:#5a6e8b;margin-bottom:1px}
 .flowcard .fl b{display:block;font-size:clamp(10px,3.2vw,14px);font-weight:800;
   font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.2px}
 /* the search row and the section row stay flush inside the block */
 .green{color:#2e9e4f}
 .red{color:#e5484d}
 .blue{color:#1a73e8}
-.muted{color:#8fa0bd}
+.muted{color:#5a6e8b}
 
 /* ---------- pill row ---------- */
 .pills{display:flex;gap:9px;margin-bottom:14px}
@@ -164,7 +164,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 /* 2.29: the section row no longer pins itself - it rides inside .head-block */
 .sec.stick{background:transparent}
 .sec h2{font-size:14px;margin:0;font-weight:800;color:#152238}
-.sec h2 span{color:#8fa0bd;font-weight:700}
+.sec h2 span{color:#5a6e8b;font-weight:700}
 
 /* ---------- toolbar (search) ---------- */
 .toolbar{display:flex;align-items:center;gap:8px;margin-bottom:10px}
@@ -173,10 +173,10 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .topbar .addtop{display:none}
 .searchbox{
   flex:1;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e6eefa;
-  border-radius:24px;padding:9px 14px;min-width:0;
+  border-radius:24px;padding:0 14px;min-width:0;
 }
-.searchbox input{border:0;outline:0;flex:1;background:transparent;font-size:14.5px;color:#152238;min-width:0}
-.searchbox .ic{color:#8fa0bd}
+.searchbox input{border:0;outline:0;flex:1;background:transparent;font-size:14.5px;color:#152238;min-width:0;min-height:44px}
+.searchbox .ic{color:#5a6e8b}
 
 /* ---------- list ---------- */
 .list{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(21,34,56,.05)}
@@ -185,10 +185,10 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .row:active{background:#f7faff}
 .row .main{flex:1;min-width:0}
 .row .nm{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .mt{font-size:11.5px;color:#8fa0bd;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .mt{font-size:11.5px;color:#5a6e8b;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .right{text-align:end;flex:0 0 auto}
 .row .amt{font-weight:800;font-variant-numeric:tabular-nums;font-size:14.5px;white-space:nowrap}
-.row .tag{font-size:10.5px;color:#8fa0bd;margin-top:2px}
+.row .tag{font-size:10.5px;color:#5a6e8b;margin-top:2px}
 .avatar{
   width:40px;height:40px;border-radius:50%;background:#e8f0fe;color:#1a73e8;
   display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;flex:0 0 auto;
@@ -202,7 +202,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .pill-tag.r{background:#fdecea;color:#e5484d}
 
 /* ---------- empty ---------- */
-.empty{text-align:center;padding:30px 18px;color:#8fa0bd;background:#fff;border-radius:16px}
+.empty{text-align:center;padding:30px 18px;color:#5a6e8b;background:#fff;border-radius:16px}
 .empty .big{font-size:30px;margin-bottom:6px;opacity:.5}
 .empty p{margin:0 0 3px;font-size:13.5px}
 .empty .hint{font-size:12px;color:#a7b6cc}
@@ -218,7 +218,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .fab.nonav{bottom:calc(18px + env(safe-area-inset-bottom))}
 /* 2.23: one line per currency on the totals page */
 .sumline{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12.5px;margin-top:5px}
-.sumline .cname{color:#8fa0bd;font-weight:700}
+.sumline .cname{color:#5a6e8b;font-weight:700}
 /* 2.23: the add button is the + alone, so the pill becomes a circle */
 .fab.icononly{width:56px;height:56px;padding:0;border-radius:50%;justify-content:center;gap:0}
 /* a screen that has a bottom action bar keeps the fab above it, never on top of it */
@@ -229,7 +229,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
   position:fixed;left:0;right:0;bottom:0;z-index:25;background:#fff;border-top:1px solid #e6eefa;
   display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom);
 }
-.nav button{background:none;border:0;padding:9px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;color:#8fa0bd;font-size:11px;font-weight:700}
+.nav button{background:none;border:0;padding:9px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;color:#5a6e8b;font-size:11px;font-weight:700}
 .nav button .ic .svg-ic{width:23px;height:23px}
 .nav button.on{color:#1a73e8}
 
@@ -250,9 +250,15 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
 /* ---------- balance card ---------- */
 .balance-card{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(21,34,56,.05)}
-.balance-card .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
-.balance-card .lbl{font-size:12.5px;color:#7c8dab}
-.balance-card .big{font-size:27px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:2px;letter-spacing:-.5px}
+/* 2.34: a seven-digit balance used to push the three round buttons out of the card.
+   The row wraps instead: the amount keeps one line and the buttons drop to their own
+   row (still on the left) only when they cannot share it. */
+.balance-card .top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.balance-card .top>div:first-child{min-width:0}
+.balance-card .top .round-acts{margin-inline-start:auto}
+.balance-card .lbl{font-size:12.5px;color:#556884}
+.balance-card .big{font-size:clamp(19px,6.2vw,24px);font-weight:800;font-variant-numeric:tabular-nums;
+  margin-top:2px;letter-spacing:-.5px;white-space:nowrap}
 .balance-card .state{font-size:12px;margin-top:5px;display:flex;align-items:center;gap:5px}
 .balance-card .acts{display:flex;gap:8px}
 .balance-card .note{margin-top:11px;padding-top:10px;border-top:1px solid #f0f4fb;font-size:13px;color:#4b5f7d}
@@ -260,7 +266,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 /* ---------- circular row actions ---------- */
 .round-acts{display:flex;gap:9px}
 .round-acts button{
-  width:42px;height:42px;border-radius:50%;border:0;background:#e8f0fe;color:#1a73e8;
+  width:44px;height:44px;border-radius:50%;border:0;background:#e8f0fe;color:#1a73e8;
   display:flex;align-items:center;justify-content:center;padding:0;
 }
 .round-acts button .svg-ic{width:19px;height:19px}
@@ -276,11 +282,11 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .op .mark .svg-ic{width:18px;height:18px}
 .op .body{flex:1;min-width:0}
 .op .when{font-weight:700;font-size:13.5px;color:#152238}
-.op .bal{font-size:11.5px;color:#8fa0bd;margin-top:1px;font-variant-numeric:tabular-nums}
+.op .bal{font-size:11.5px;color:#5a6e8b;margin-top:1px;font-variant-numeric:tabular-nums}
 .op .nt{font-size:12.5px;color:#4b5f7d;margin-top:3px}
 .op .val{text-align:end;flex:0 0 auto}
 .op .val .a{font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.op .val .t{font-size:10.5px;color:#8fa0bd;margin-top:2px}
+.op .val .t{font-size:10.5px;color:#5a6e8b;margin-top:2px}
 
 /* ---------- day group header ---------- */
 .dayhead{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:#f5f8fe;font-size:12px;font-weight:700;color:#5b6f8c;border-bottom:1px solid #eef3fb}
@@ -303,14 +309,14 @@ input,select,textarea{font-family:inherit;font-size:16px}
 
 /* ---------- cards / settings ---------- */
 .card{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(21,34,56,.05)}
-.card h3{margin:0 0 10px;font-size:13px;color:#7c8dab;font-weight:700}
+.card h3{margin:0 0 10px;font-size:13px;color:#556884;font-weight:700}
 .setrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #f0f4fb}
 .setrow:last-child{border-bottom:0}
 .setrow .ic{width:34px;height:34px;border-radius:10px;background:#e8f0fe;color:#1a73e8;flex:0 0 auto}
 .setrow .ic .svg-ic{width:18px;height:18px}
 .setrow .t{flex:1;min-width:0}
 .setrow .t .n{font-weight:700;font-size:14px}
-.setrow .t .d{font-size:11.5px;color:#8fa0bd;margin-top:1px}
+.setrow .t .d{font-size:11.5px;color:#5a6e8b;margin-top:1px}
 .setrow .v{font-size:12.5px;color:#5b6f8c;font-weight:700}
 .setrow:active{background:#f7faff}
 .kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f0f4fb;font-size:13.5px}
@@ -331,15 +337,16 @@ input,select,textarea{font-family:inherit;font-size:16px}
 @keyframes up{from{transform:translateY(14px);opacity:.6}to{transform:none;opacity:1}}
 .sheet h2{font-size:16px;margin:0 0 12px;font-weight:800}
 .sheet .grab{width:38px;height:4px;border-radius:2px;background:#e2eaf7;margin:0 auto 12px}
-.field{margin-bottom:11px}
+.field{margin-bottom:11px;min-width:0}
 .field label{display:block;font-size:12.5px;font-weight:700;color:#5b6f8c;margin-bottom:5px}
 .field input,.field select,.field textarea{
-  width:100%;padding:11px 12px;border:1px solid #dbe7fa;border-radius:11px;background:#f8fbff;color:#152238;outline:0;
+  width:100%;min-width:0;max-width:100%;padding:11px 12px;border:1px solid #dbe7fa;border-radius:11px;
+  background:#f8fbff;color:#152238;outline:0;
 }
 .field input:focus,.field select:focus,.field textarea:focus{border-color:#1a73e8;background:#fff}
 .field textarea{min-height:64px;resize:vertical}
-.field .hint{font-size:11.5px;color:#8fa0bd;margin-top:4px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.field .hint{font-size:11.5px;color:#5a6e8b;margin-top:4px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 
 /* ---------- toast ---------- */
 #toast-root{position:fixed;left:0;right:0;bottom:calc(100px + env(safe-area-inset-bottom));z-index:90;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
@@ -414,8 +421,8 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .repcard .repic{width:38px;height:38px;border-radius:11px;background:#e8f0fe;color:#1a73e8;flex:0 0 auto}
 .repcard .t{flex:1;min-width:0}
 .repcard .t .n{font-weight:700;font-size:14px}
-.repcard .t .d{font-size:11.5px;color:#8fa0bd;margin-top:2px}
-.repcard .v{color:#8fa0bd}
+.repcard .t .d{font-size:11.5px;color:#5a6e8b;margin-top:2px}
+.repcard .v{color:#5a6e8b}
 .repcard:active{background:#f7faff}
 
 /* ---------- currency picker + month chip ---------- */
@@ -469,22 +476,22 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .folder .fico{width:42px;height:42px;border-radius:12px;background:#fff4e5;color:#b45309;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
 .folder .ftxt{flex:1;min-width:0}
 .folder .fn{font-weight:700;font-size:13.5px}
-.folder .fd{font-size:11.5px;color:#8fa0bd;margin-top:3px;font-variant-numeric:tabular-nums}
-.folder .fv{color:#8fa0bd}
+.folder .fd{font-size:11.5px;color:#5a6e8b;margin-top:3px;font-variant-numeric:tabular-nums}
+.folder .fv{color:#5a6e8b}
 .folder.picked{background:#f2f7ff}
 .curline{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
 .curline .csym{min-width:26px;color:#5b6f8c;font-weight:800}
 .curblock{margin-top:12px;border-top:1px solid #eef3fb;padding-top:10px}
-.curblock .curlbl{font-size:11.5px;color:#8fa0bd;font-weight:800;margin-bottom:6px}
+.curblock .curlbl{font-size:11.5px;color:#5a6e8b;font-weight:800;margin-bottom:6px}
 /* three boxes per currency: the label sits on its own line, never glued to the number */
 .curblock .tot{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
-.curblock .lbl{font-size:11px;color:#7c8dab;display:block}
+.curblock .lbl{font-size:11px;color:#556884;display:block}
 .curblock .amt{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;display:block;white-space:nowrap}
 
 /* ---------- amount keypad (calculator) ---------- */
 .padwrap{margin:8px 0 6px;direction:ltr}
 .padbar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px;margin-bottom:6px;direction:ltr}
-.padbar .res{font-size:12.5px;color:#8fa0bd;font-weight:700;direction:ltr;text-align:left;flex:1}
+.padbar .res{font-size:12.5px;color:#5a6e8b;font-weight:700;direction:ltr;text-align:left;flex:1}
 .padbar .res b{color:#1a73e8;font-weight:800}
 .padmem{display:none;align-items:center;justify-content:center;min-width:28px;height:24px;border-radius:9px;
   background:#e8f0fe;color:#1a73e8;border:1px solid #d7e6fd;font-size:11.5px;font-weight:800;padding:0 6px}
@@ -510,7 +517,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .sheet.hasfoot{padding-bottom:0;overflow:hidden;display:flex;flex-direction:column;height:100vh;max-height:100vh}
 /* the new-account form carries two more fields than the others (name + phone): they pair
    up two by two, so the whole keypad and the save bar are on screen when the sheet opens */
-.sheet.hasfoot form.partyform .formbody{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-content:start}
+.sheet.hasfoot form.partyform .formbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px;align-content:start}
 .sheet.hasfoot form.partyform .formbody>.padwrap,
 .sheet.hasfoot form.partyform .formbody>.hint,
 .sheet.hasfoot form.partyform .formbody>.btn-row{grid-column:1 / -1}
@@ -603,7 +610,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
   .sec{margin:6px 4px 4px}
   .sec h2{font-size:13px}
   .toolbar{margin-bottom:5px}
-  .searchbox{padding:5px 10px}
+  .searchbox{padding:0 10px}
   .chipbtn{padding:6px 9px;font-size:11.5px}
   .circle{width:30px;height:30px}
   .row{padding:9px 12px}
@@ -616,7 +623,7 @@ input,select,textarea{font-family:inherit;font-size:16px}
   .toolbar{gap:4px}
   .toolbar > .circle{width:28px;height:28px}
   .toolbar > .circle svg{width:15px;height:15px}
-  .toolbar .searchbox{padding:5px 8px;gap:4px}
+  .toolbar .searchbox{padding:0 8px;gap:4px}
 }
 
 /* ---------- 2.12 ---------- */
@@ -631,6 +638,38 @@ input,select,textarea{font-family:inherit;font-size:16px}
 .searchbox .xbtn.hide{display:none}
 /* while the keyboard is up the bottom bar and the add button stay behind it */
 body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
+
+/* ---------- 2.34: touch targets ----------
+   Every control answers to a 44x44 finger. Where a control is drawn smaller than that, an
+   invisible ::after carries the rest of the target, so the look of the screen does not change. */
+.circle{position:relative}
+.circle::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;
+  transform:translate(-50%,-50%)}
+.tinybtn{position:relative;min-height:32px}
+.tinybtn::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+.chipbtn{min-height:40px}
+.seg button{min-height:44px}
+.tabs button{min-height:44px}
+.nav button{min-height:44px}
+.dditem{min-height:44px}
+.xbtn{position:relative}
+.xbtn::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+.pick{position:relative}
+.pick::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+@media (max-width:360px){
+  /* the round buttons shrink to 28 on a narrow screen, so the invisible target grows to match */
+  .circle::after{width:44px;height:44px}
+}
+
+/* 2.34: on a short screen (320x700) the keypad's last row sat under the save bar. The form
+   tightens just enough at those heights to keep every key above the bar; the keys stay 44 tall. */
+@media (max-height:760px){
+  .pad{gap:2px}
+  .padwrap{margin:0}
+  .sheet.hasfoot form.partyform .field{margin-bottom:4px}
+  .sheet.hasfoot form.partyform .field textarea{min-height:40px}
+  .sheet.hasfoot form.partyform .formbody>.hint{font-size:11px;line-height:1.35;margin:0}
+}
 
 </style>
 </head>
@@ -1722,7 +1761,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.33',
+    version: '2.34',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -3929,8 +3968,9 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       blocks +
       '<div class="lbl" style="margin-top:8px">' + cl.count + ' ' + K.t('closingCount') + '</div></div>';
     return {
+      /* 2.34: the folder's own name is the title - «افتح المجلد» was a verb, not a heading */
       top: '<button class="circle ghost" data-act="back-closing">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
-        '<div class="who"><div class="txt"><h1>' + K.t('openFolder') + '</h1>' +
+        '<div class="who"><div class="txt"><h1>' + K.esc(K.fmtDate(cl.from)) + ' \u2014 ' + K.esc(K.fmtDate(cl.to)) + '</h1>' +
         '<span class="sub">' + K.t('closings') + '</span></div></div>',
       body: head + (lists || '<div class="empty"><p>' + K.t('noCash') + '</p></div>'),
       nav: false,
