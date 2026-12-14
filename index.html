@@ -910,6 +910,21 @@ button:focus,button:focus-visible,[tabindex]:focus,[tabindex]:focus-visible,
   outline:none;outline-width:0;outline-style:none;box-shadow:none}
 input,select,textarea{-webkit-tap-highlight-color:transparent}
 
+/* 2.41: the date box needs the whole row - a half column clips dd/mm/yyyy */
+.span2{grid-column:1 / -1}
+/* 2.41: the fingerprint button on the lock screen, under the dots */
+.bio-btn{display:flex;align-items:center;gap:var(--sp-8);margin:var(--sp-16) auto 0;padding:var(--sp-12) var(--sp-x18);
+  border:1px solid rgba(255,255,255,.45);border-radius:var(--r-4);background:rgba(255,255,255,.12);
+  color:var(--c-surface);font-size:var(--fs-2);font-weight:600}
+.bio-btn:active{background:rgba(255,255,255,.22)}
+/* 2.41: the import preview - a label on one side, its number on the other */
+.prevcard{padding:var(--sp-4) var(--sp-x14);margin-bottom:var(--sp-12)}
+.prevrow{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-12);
+  padding:var(--sp-8) 0;border-bottom:1px solid var(--c-line)}
+.prevrow:last-child{border-bottom:0}
+.prevrow .k{font-size:var(--fs-2);color:var(--c-text-3)}
+.prevrow .v{font-size:var(--fs-2);font-weight:700;font-variant-numeric:tabular-nums}
+
 </style>
 </head>
 <body>
@@ -1575,6 +1590,53 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       return 'ok';
     },
 
+    /* ---- 2.41: the browser's fingerprint/face unlock (WebAuthn, local only) ---- */
+    bioAvailable: function () {
+      return (window.PublicKeyCredential && navigator.credentials &&
+        navigator.credentials.create && navigator.credentials.get) ? '1' : '0';
+    },
+    bioPrompt: function () {
+      if (!(window.PublicKeyCredential && navigator.credentials)) { return 'err:none'; }
+      function back(ok) { try { window.onBioResult && window.onBioResult(ok ? '1' : '0'); } catch (e) {} }
+      function bufToB64(buf) {
+        var b = new Uint8Array(buf), s = '';
+        for (var i = 0; i < b.length; i++) { s += String.fromCharCode(b[i]); }
+        return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+      function b64ToBuf(s) {
+        var t = String(s).replace(/-/g, '+').replace(/_/g, '/');
+        var raw = atob(t + '==='.slice((t.length + 3) % 4));
+        var b = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; i++) { b[i] = raw.charCodeAt(i); }
+        return b;
+      }
+      var challenge = new Uint8Array(32);
+      try { crypto.getRandomValues(challenge); } catch (e) { return 'err:rand'; }
+      var saved = lsGet('hesabat.bio.id');
+      try {
+        if (saved) {
+          navigator.credentials.get({ publicKey: {
+            challenge: challenge,
+            allowCredentials: [{ id: b64ToBuf(saved), type: 'public-key' }],
+            userVerification: 'required', timeout: 30000
+          } }).then(function (c) { back(!!c); }, function () { back(false); });
+        } else {
+          navigator.credentials.create({ publicKey: {
+            challenge: challenge,
+            rp: { name: '\u0633\u062c\u0644 \u0627\u0644\u062d\u0633\u0627\u0628\u0627\u062a' },
+            user: { id: new Uint8Array(16), name: 'local', displayName: 'local' },
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+            authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+            timeout: 30000
+          } }).then(function (c) {
+            if (c && c.rawId) { lsSet('hesabat.bio.id', bufToB64(c.rawId)); }
+            back(!!c);
+          }, function () { back(false); });
+        }
+      } catch (e) { return 'err:' + e.message; }
+      return 'started';
+    },
+
     /* ---- backup / restore ---- */
     backup: function (json, name) {
       download(new Blob([String(json || '')], { type: 'application/json' }),
@@ -2000,7 +2062,7 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.40',
+    version: '2.41',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -2031,6 +2093,11 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       /* 2.11: one pair of words for the money direction — وارد what came in, صادر what went out */
       mine: 'وارد', onMe: 'صادر',
       cardAvail: 'متاح', cardDue: 'مطلوب',
+      badDate: 'التاريخ مش صحيح — اكتبه يوم/شهر/سنة',
+      prevTitle: 'معاينة النسخة قبل الاستبدال', prevHint: 'دي محتويات الملف اللي اخترته. مفيش حاجة اتكتبت لسه.',
+      prevAccounts: 'حسابات', prevEntries: 'حركات', prevCash: 'حركات نقدية', prevBuilt: 'تاريخ النسخة',
+      prevApply: 'استبدل البيانات', prevSafety: 'هتتعمل نسخة أمان من بياناتك الحالية قبل الاستبدال.',
+      prevEmpty: 'الملف مفيهوش حسابات — مش هيتقبل.', prevCancel: 'إلغاء',
       txReport: 'تقرير المعاملات',
       addCustomer: 'إضافة حساب رئيسي', addSupplier: 'إضافة حساب فرعي',
       searchCustomers: 'البحث', searchSuppliers: 'البحث',
@@ -2068,6 +2135,9 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       pinMismatch: 'الرقمان غير متطابقين', pinSaved: 'تم حفظ الرقم السري', pinRemoved: 'تم إزالة القفل',
       pinNew: 'الرقم الجديد', pinConfirm: 'تأكيد الرقم',
       lockedTitle: 'التطبيق مقفل', lockedHint: 'أدخل الرقم السري للمتابعة',
+      bioUnlock: 'افتح بالبصمة', bioFailed: 'البصمة مامشيتش — استخدم الرقم السري',
+      bioTitle: 'فتح بالبصمة', bioDesc: 'بصمة أو وش، والرقم السري بديل دايمًا',
+      bioOn: 'مفعّل', bioOff: 'متوقف', idleLock: 'القفل بعد خمول', idleOff: 'مقفول', minN: '{n} دقيقة',
       backup: 'نسخة احتياطية', backupDrive: 'نسخة احتياطية إلى درايف',
       restore: 'استرجاع من ملف', restorePrev: 'استرجاع النسخة السابقة',
       backupHint: 'يفتح اختيار المكان، اختر Google Drive ثم احفظ',
@@ -2180,6 +2250,11 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       /* 2.11: one pair of words for the money direction — in what came in, out what went out */
       mine: 'In', onMe: 'Out',
       cardAvail: 'Available', cardDue: 'Required',
+      badDate: 'That date is not valid - write it as dd/mm/yyyy',
+      prevTitle: 'Preview before replacing', prevHint: 'This is what the file you picked holds. Nothing is written yet.',
+      prevAccounts: 'accounts', prevEntries: 'movements', prevCash: 'cash movements', prevBuilt: 'Backup date',
+      prevApply: 'Replace the data', prevSafety: 'A safety copy of your current data is saved before replacing.',
+      prevEmpty: 'That file holds no accounts - it will not be used.', prevCancel: 'Cancel',
       txReport: 'Transactions report',
       addCustomer: 'Add main account', addSupplier: 'Add sub account',
       searchCustomers: 'Search', searchSuppliers: 'Search',
@@ -2217,6 +2292,9 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       pinMismatch: 'The two PINs do not match', pinSaved: 'PIN saved', pinRemoved: 'Lock removed',
       pinNew: 'New PIN', pinConfirm: 'Confirm PIN',
       lockedTitle: 'App is locked', lockedHint: 'Enter your PIN to continue',
+      bioUnlock: 'Unlock with fingerprint', bioFailed: 'Fingerprint did not match - use the PIN',
+      bioTitle: 'Fingerprint unlock', bioDesc: 'Fingerprint or face; the PIN always works',
+      bioOn: 'On', bioOff: 'Off', idleLock: 'Lock after idle', idleOff: 'off', minN: '{n} min',
       backup: 'Backup', backupDrive: 'Backup to Drive',
       restore: 'Restore from file', restorePrev: 'Restore previous version',
       backupHint: 'A picker opens: choose Google Drive, then save',
@@ -2355,6 +2433,8 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
     cloud: '<path d="M17.5 19H7a4.5 4.5 0 0 1-.7-8.95A6 6 0 0 1 18 10.5a4.25 4.25 0 0 1-.5 8.5z"/><path d="M12 12.5V18M9.8 15.5 12 13.3l2.2 2.2"/>',
     download: '<path d="M12 3.5v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 20.5h15"/>',
     undo: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v5h5"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 1.8"/>',
+    finger: '<path d="M12 4.5a7 7 0 0 0-7 7v2.2M19 11.5a7 7 0 0 0-7-7"/><path d="M8.5 11.5a3.5 3.5 0 0 1 7 0v3.2c0 1.6-.3 3.1-.9 4.4"/><path d="M12 11.5v3.6c0 1.5-.2 2.9-.7 4.2"/><path d="M5.2 17.6c.6-1.1.9-2.4.9-3.7"/>',
     lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/><circle cx="12" cy="15.5" r="1.2"/>',
     chart: '<path d="M4 20.5h16"/><path d="M6.5 20.5V12M11 20.5V6.5M15.5 20.5v-5M20 20.5v-9"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -2497,6 +2577,9 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
     if (m) {
       var d = +m[1], mo = +m[2], y = m[3];
       if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12) {
+        /* a day that does not exist in that month is not a date: 31/02 is refused */
+        var chk = new Date(Number(y), mo - 1, d);
+        if (chk.getFullYear() !== Number(y) || chk.getMonth() !== mo - 1 || chk.getDate() !== d) { return ''; }
         return y + '-' + (mo < 10 ? '0' + mo : mo) + '-' + (d < 10 ? '0' + d : d);
       }
     }
@@ -3186,6 +3269,8 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       '<div class="logo">' + K.ic('lock', 32) + '</div>' +
       '<h1>' + K.t('lockedTitle') + '</h1><p>' + K.t('lockedHint') + '</p>' +
       '<div class="dots">' + dots + '</div>' +
+      (K.bioReady() ? '<button type="button" class="bio-btn" data-act="bio-unlock">' +
+        K.ic('finger', 26) + '<span>' + K.t('bioUnlock') + '</span></button>' : '') +
       '<div class="lockpad">' + keys.map(function (k) {
         if (k === '') { return '<button type="button" class="blank" disabled aria-hidden="true"></button>'; }
         return '<button type="button" data-act="pin-key" data-k="' + k + '">' + k + '</button>';
@@ -3229,11 +3314,56 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
     K.render();
   };
 
+  /* ---------- 2.41: fingerprint unlock + the idle lock ---------- */
+  K.bioReady = function () {
+    if (!K.N || !K.N.bioAvailable) { return false; }
+    if (!S.data || !S.data.settings || S.data.settings.bio !== true) { return false; }
+    try { return K.N.bioAvailable() === '1'; } catch (e) { return false; }
+  };
+  K.bioUnlock = function () {
+    if (!K.bioReady()) { return; }
+    var res = 'err';
+    try { res = K.N.bioPrompt(); } catch (e) { res = 'err'; }
+    if (res !== 'started') { S.pinError = K.t('bioFailed'); K.render(); }
+  };
+  window.onBioResult = function (ok) {
+    if (String(ok) === '1') {
+      S.locked = false; S.pinBuf = ''; S.pinError = '';
+      K.idleReset();
+      K.render();
+    } else {
+      S.pinError = K.t('bioFailed');
+      K.render();
+    }
+  };
+  K.idleReset = function () {
+    if (K.idleTimer) { clearTimeout(K.idleTimer); K.idleTimer = null; }
+    var mins = Number(S.data && S.data.settings && S.data.settings.idleMin);
+    if (!mins || mins < 1) { return; }
+    if (!K.N || !K.N.hasPin || K.N.hasPin() !== '1') { return; }
+    K.idleTimer = setTimeout(function () { K.lockNow(); }, mins * 60000);
+  };
+  K.lockNow = function () {
+    if (!K.N || !K.N.hasPin || K.N.hasPin() !== '1') { return false; }
+    if (S.locked) { return false; }
+    S.locked = true; S.pinBuf = ''; S.pinError = '';
+    if (K.closeSheet) { K.closeSheet(); }
+    if (K.closeReport) { K.closeReport(); }
+    K.render();
+    return true;
+  };
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    var bump = function () { if (!S.locked) { K.idleReset(); } };
+    document.addEventListener('pointerdown', bump, true);
+    document.addEventListener('keydown', bump, true);
+  }
+
   /* ---------- boot ---------- */
   K.boot = function () {
     S.data = K.load();
     S.lang = S.data.settings.lang || 'ar';
     S.locked = K.N ? (K.N.hasPin() === '1') : false;
+    if (!S.data.settings.idleMin && S.data.settings.idleMin !== 0) { S.data.settings.idleMin = 2; }
     S.ccy = S.data.settings.cur || 'EGP';
     var test = window.__HESABAT_TEST;
     if (test) {
@@ -3253,13 +3383,9 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
   };
 
   window.onBridge = function (kind, payload) { if (K.onBridge) { K.onBridge(kind, payload); } };
-  window.onAppLock = function () {
-    var hasPin = K.N ? (K.N.hasPin() === '1') : false;
-    if (hasPin && !S.locked) {
-      S.locked = true; S.pinBuf = ''; S.pinError = '';
-      K.closeSheet(); K.render();
-    }
-  };
+  /* 2.41: the one lock path, so the Android resume, the browser resume and the idle clock
+     all end on the same screen and the call tells the caller whether it locked */
+  window.onAppLock = function () { return K.lockNow(); };
   /* 2.19: one back step, shared by the Android back button and the in-app arrow.
      Order: the discard question, the selection, an open form (ask first), a sheet,
      then the screens. false means "nothing left here" - only then does the app close. */
@@ -4309,6 +4435,11 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
   /* ---------------- settings ---------------- */
   K.views.settings = function () {
     var hasPin = K.N ? (K.N.hasPin() === '1') : false;
+    var bioOK = hasPin && K.bioReady !== undefined ? (function () {
+      try { return !!(K.N && K.N.bioAvailable && K.N.bioAvailable() === '1'); } catch (e) { return false; }
+    })() : false;
+    var bioOn = !!(S.data.settings.bio === true);
+    var idleMin = Number(S.data.settings.idleMin) || 0;
     var langSeg = '<div class="seg">' +
       '<button class="' + (S.lang === 'ar' ? 'on' : '') + '" data-act="set-lang" data-v="ar">العربية</button>' +
       '<button class="' + (S.lang === 'en' ? 'on' : '') + '" data-act="set-lang" data-v="en">English</button></div>';
@@ -4348,6 +4479,14 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       (hasPin ? '<div class="setrow" data-act="pin-remove">' +
         '<span class="ic" style="background:var(--c-danger-bg);color:var(--c-danger)">' + K.ic('x', 18) + '</span>' +
         '<div class="t"><div class="n">' + K.t('removePin') + '</div></div></div>' : '') +
+      (hasPin && bioOK ? '<div class="setrow" data-act="bio-toggle">' +
+        '<span class="ic">' + K.ic('finger', 18) + '</span>' +
+        '<div class="t"><div class="n">' + K.t('bioTitle') + '</div><div class="d">' + K.t('bioDesc') + '</div></div>' +
+        '<span class="v">' + K.t(bioOn ? 'bioOn' : 'bioOff') + '</span></div>' : '') +
+      (hasPin ? '<div class="setrow" data-act="idle-cycle">' +
+        '<span class="ic">' + K.ic('clock', 18) + '</span>' +
+        '<div class="t"><div class="n">' + K.t('idleLock') + '</div></div>' +
+        '<span class="v">' + K.t(idleMin ? 'minN' : 'idleOff').replace('{n}', String(idleMin || '')) + '</span></div>' : '') +
       '</div>' +
       '<div class="card"><h3>' + K.t('reports') + '</h3>' +
       '<div class="setrow" data-act="nav" data-view="reports">' +
@@ -4814,11 +4953,11 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       (rest.length ? '<div class="sec"><h2>' + K.t('month') + '</h2></div>' +
         rest.map(function (m) { return row(m, K.monthLabel(m), S.month === m); }).join('') : '') +
       '<div class="sec"><h2>' + K.t('pickRange') + '</h2></div>' +
-      '<div class="two">' +
+      '<div>' +
       '<div class="field"><label>' + K.t('rangeFrom') + '</label>' +
-      '<input id="r-from" type="date" value="' + K.esc(S.month === 'range' ? (S.from || '') : '') + '"></div>' +
+      K.dateBox('r-from', S.month === 'range' ? (S.from || '') : '', 'date-pick') + '</div>' +
       '<div class="field"><label>' + K.t('rangeTo') + '</label>' +
-      '<input id="r-to" type="date" value="' + K.esc(S.month === 'range' ? (S.to || '') : '') + '"></div></div>' +
+      K.dateBox('r-to', S.month === 'range' ? (S.to || '') : '', 'date-pick') + '</div></div>' +
       '<button class="btn primary" data-act="apply-range">' + K.t('rangeApply') + '</button>' +
       '<button class="btn ghost" data-act="sheet-bg">' + K.t('cancel') + '</button>';
     K.sheet(html);
@@ -4831,7 +4970,9 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
     K.render();
   };
   A['apply-range'] = function () {
-    var f = String(val('r-from') || ''), t = String(val('r-to') || '');
+    var rawF = String(val('r-from') || '').trim(), rawT = String(val('r-to') || '').trim();
+    var f = K.parseDMY(rawF), t = K.parseDMY(rawT);
+    if ((rawF && !f) || (rawT && !t)) { K.toast(K.t('badDate'), true); return; }
     if (!f && !t) {
       S.month = 'all'; S.from = ''; S.to = '';
     } else {
@@ -4874,6 +5015,19 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
   A['rep-unit'] = function (el) {
     K.repDefaults().unit = el.getAttribute('data-v') || '';
     K.render();
+  };
+  A['date-pick'] = function (el) {
+    var id = el.getAttribute('data-for') || 'f-date';
+    var native = document.getElementById(id + '-native');
+    var box = document.getElementById(id);
+    if (!native) { return; }
+    if (box) { native.value = K.parseDMY(box.value) || native.value || ''; }
+    try {
+      if (native.showPicker) { native.showPicker(); } else { native.focus(); native.click(); }
+    } catch (e) { native.focus(); }
+    native.onchange = function () {
+      if (box && native.value) { box.value = K.fmtDate(native.value); }
+    };
   };
   A['rep-pick'] = function (el) {
     var id = el.getAttribute('data-for') || 'rep-from';
@@ -5238,6 +5392,19 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
     K.go('entry', { partyId: e.pid, entryId: e.id });
   };
   /* the lock keypad had no handler at all: its buttons were dead */
+  A['bio-unlock'] = function () { K.bioUnlock(); };
+  A['bio-toggle'] = function () {
+    S.data.settings.bio = !S.data.settings.bio;
+    K.persist();
+    K.render();
+  };
+  A['idle-cycle'] = function () {
+    var now = Number(S.data.settings.idleMin) || 0;
+    S.data.settings.idleMin = now === 2 ? 5 : (now === 5 ? 0 : 2);
+    K.persist();
+    K.idleReset();
+    K.render();
+  };
   A['pin-key'] = function (el) { K.pinKey(el.getAttribute('data-k')); };
   A['call'] = function (el) {
     var phone = el.getAttribute('data-phone') || '';
@@ -5276,12 +5443,13 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
         '<div class="field"><label>' + K.t('opening') + '</label>' +
         '<input id="f-amount" type="text" inputmode="none" dir="ltr" autocomplete="off" placeholder="' +
         K.amtPh(p ? (p.cur || 'EGP') : S.data.settings.cur) + '" readonly></div>') +
+      /* 2.41: the hint stays glued to the opening amount, not to the date box under it */
+      (p ? '' : '<div class="hint span2" style="margin:-8px 0 10px">' + K.t('openingHint') + '</div>') +
       '<div class="field"><label>' + K.t('note') + '</label>' +
       '<textarea id="f-note" placeholder="' + K.esc(K.t('note_ph')) + '">' + K.esc(p ? (p.note || '') : '') + '</textarea></div>' +
       (p ? '' :
-        '<div class="field"><label>' + K.t('date') + '</label>' +
-        '<input id="f-date" type="date" value="' + K.today() + '"></div>') +
-      (p ? '' : '<div class="hint" style="margin:-6px 0 10px">' + K.t('openingHint') + '</div>') +
+        '<div class="field span2"><label>' + K.t('date') + '</label>' +
+        K.dateBox('f-date', K.today(), 'date-pick') + '</div>') +
       (p ? '<button class="btn primary" type="submit">' + K.t('save') + '</button>' : '') +
       (p ? '<button class="btn danger" type="button" data-act="del-party" data-id="' + K.esc(p.id) + '">' +
         K.ic('trash', 16) + K.t('deleteAccount') + '</button>' : '') +
@@ -5330,6 +5498,7 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
   A['save-party'] = function (form) {
     var name = String(val('f-name') || '').trim();
     if (!name) { K.toast(K.t('required'), true); return; }
+    if (!K.parseDMY(val('f-date'))) { K.toast(K.t('badDate'), true); return; }
     var id = form.getAttribute('data-id');
     var kind = form.getAttribute('data-kind');
     var phone = String(val('f-phone') || '').trim();
@@ -5341,7 +5510,7 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
     });
     if (dup) {
       pendingParty = { id: id, kind: kind, name: name, phone: phone, cur: cur, note: note,
-        amount: val('f-amount'), date: val('f-date') };
+        amount: val('f-amount'), date: K.parseDMY(val('f-date')) };
       K.sheet('<h2>' + K.t('duplicateName') + '</h2>' +
         '<p class="muted" style="font-size:var(--fs-2);margin:0 0 12px;line-height:1.6">' + K.t('duplicateText') + '</p>' +
         '<button class="btn primary" data-act="save-party-dup">' + K.t('continueAnyway') + '</button>' +
@@ -5349,7 +5518,7 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       return;
     }
     savePartyNow({ id: id, kind: kind, name: name, phone: phone, cur: cur, note: note,
-      amount: val('f-amount'), date: val('f-date') });
+      amount: val('f-amount'), date: K.parseDMY(val('f-date')) });
   };
   A['del-party'] = function (el) {
     var id = el.getAttribute('data-id');
@@ -5389,7 +5558,7 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       '<div class="field"><label>' + K.t('note') + '</label>' +
       '<input id="f-note" type="text" value="' + K.esc(e ? (e.note || '') : '') + '" placeholder="' + K.esc(K.t('note_ph')) + '"></div>' +
       '<div class="field"><label>' + K.t('date') + '</label>' +
-      '<input id="f-date" type="date" value="' + K.esc(e ? e.date : K.today()) + '"></div>' +
+      K.dateBox('f-date', e ? e.date : K.today(), 'date-pick') + '</div>' +
       (e ? '<div class="btn-row">' +
         '<button class="btn" type="button" data-act="' + (K.isArchived(e) ? 'unarchive-entry' : 'archive-entry') +
         '" data-id="' + K.esc(e.id) + '">' + K.ic('archive', 16) + K.t(K.isArchived(e) ? 'unarchive' : 'archiveOne') + '</button>' +
@@ -5420,7 +5589,8 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
     var id = form.getAttribute('data-id');
     var amt = K.amountOf(val('f-amount'));
     if (!(amt > 0)) { K.toast(K.t('requiredAmount'), true); return; }
-    var date = val('f-date') || K.today();
+    var date = K.parseDMY(val('f-date'));
+    if (!date) { K.toast(K.t('badDate'), true); return; }
     var note = String(val('f-note') || '').trim();
     if (id) {
       var e = K.entry(id);
@@ -5475,7 +5645,7 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       '<div class="field"><label>' + K.t('note') + '</label>' +
       '<input id="f-note" type="text" value="' + K.esc(c ? (c.note || '') : '') + '" placeholder="' + K.esc(K.t('note_ph')) + '"></div>' +
       '<div class="field"><label>' + K.t('date') + '</label>' +
-      '<input id="f-date" type="date" value="' + K.esc(c ? c.date : K.today()) + '"></div>' +
+      K.dateBox('f-date', c ? c.date : K.today(), 'date-pick') + '</div>' +
       (c ? '<div class="btn-row">' +
         '<button class="btn" type="button" data-act="' + (K.isArchived(c) ? 'unarchive-cash' : 'archive-cash') +
         '" data-id="' + K.esc(c.id) + '">' + K.ic('archive', 16) + K.t(K.isArchived(c) ? 'unarchive' : 'archiveOne') + '</button>' +
@@ -5499,7 +5669,8 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
     var id = form.getAttribute('data-id');
     var amt = K.amountOf(val('f-amount'));
     if (!(amt > 0)) { K.toast(K.t('requiredAmount'), true); return; }
-    var date = val('f-date') || K.today();
+    var date = K.parseDMY(val('f-date'));
+    if (!date) { K.toast(K.t('badDate'), true); return; }
     var cur = formCurrency();
     var note = String(val('f-note') || '').trim();
     if (id) {
@@ -5611,12 +5782,63 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
     var res = K.N.backup(K.envelope(), K.fileName('', '.json', true));
     if (res !== 'started') { K.logErr('backup', res); K.toast(K.t('exportFailed'), true); }
   };
+  /* 2.41: pick the file first, look at what is inside it, and only then replace */
   A['restore'] = function () {
     if (!K.N) { return; }
-    confirmSheet(K.t('confirmRestoreTitle'), K.t('confirmRestoreText'), K.t('confirmRestoreYes'), function () {
-      var res = K.N.restore();
-      if (res !== 'started') { K.logErr('restore', res); K.toast(K.t('restoreFailed'), true); }
-    });
+    var res = K.N.restore();
+    if (res !== 'started') { K.logErr('restore', res); K.toast(K.t('restoreFailed'), true); }
+  };
+  var pendingRestore = null;
+  function restorePreview(data, parsed) {
+    var c = counts(data);
+    if (!c.p && !c.e) {
+      K.sheet('<h2>' + K.t('prevTitle') + '</h2><p class="muted">' + K.t('prevEmpty') + '</p>' +
+        '<button class="btn ghost" data-act="sheet-bg">' + K.t('prevCancel') + '</button>');
+      return;
+    }
+    pendingRestore = data;
+    var built = (parsed && (parsed.exported || parsed.builtAt)) || '';
+    var when = '';
+    if (built) {
+      var d = new Date(built);
+      if (!isNaN(d.getTime())) {
+        var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+        when = K.fmtDate(d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate())) +
+          ' · ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+      }
+    }
+    K.sheet('<h2>' + K.t('prevTitle') + '</h2>' +
+      '<p class="muted" style="font-size:var(--fs-2);margin:0 0 10px">' + K.t('prevHint') + '</p>' +
+      '<div class="card prevcard">' +
+      '<div class="prevrow"><span class="k">' + K.t('prevAccounts') + '</span><span class="v">' + K.int(c.p) + '</span></div>' +
+      '<div class="prevrow"><span class="k">' + K.t('prevEntries') + '</span><span class="v">' + K.int(c.e) + '</span></div>' +
+      '<div class="prevrow"><span class="k">' + K.t('prevCash') + '</span><span class="v">' + K.int(c.c) + '</span></div>' +
+      (when ? '<div class="prevrow"><span class="k">' + K.t('prevBuilt') + '</span><span class="v">' + K.esc(when) + '</span></div>' : '') +
+      '</div>' +
+      '<p class="muted" style="font-size:var(--fs-1);margin:0 0 12px">' + K.t('prevSafety') + '</p>' +
+      '<button class="btn primary" data-act="restore-apply">' + K.t('prevApply') + '</button>' +
+      '<button class="btn ghost" data-act="restore-cancel">' + K.t('prevCancel') + '</button>');
+  }
+  A['restore-cancel'] = function () { pendingRestore = null; K.closeSheet(); };
+  A['restore-apply'] = function () {
+    var data = pendingRestore;
+    pendingRestore = null;
+    if (!data) { K.closeSheet(); return; }
+    var safety = 'no';
+    try { if (K.N && K.N.saveData) { safety = K.N.saveData(JSON.stringify(S.data)); } } catch (e) { safety = 'err'; }
+    K.closeSheet();
+    var wasSame = sameData(data, S.data);
+    var back = K.normalize(data);
+    S.data = back;
+    S.lang = S.data.settings.lang || 'ar';
+    K.persist();
+    var onDisk = null;
+    try { onDisk = K.N && K.N.loadData ? K.N.loadData() : null; } catch (e5) { onDisk = null; }
+    var wrote = !onDisk || sameData(JSON.parse(onDisk), back);
+    K.render();
+    if (!wrote) { K.toast(K.t('restoreFailed') + ' (write)', true); return; }
+    if (safety !== 'ok' && safety !== 'no') { K.logErr('restore', 'safety:' + safety); }
+    restoreReport(back, wasSame);
   };
   /* 2.13: what a restore actually brings back, said plainly */
   function counts(d) {
@@ -5734,18 +5956,7 @@ input,select,textarea{-webkit-tap-highlight-color:transparent}
       if (parsed && parsed.app === 'hesabat-personal' && parsed.data) { data = parsed.data; }
       else if (parsed && parsed.parties && parsed.entries) { data = parsed; }
       if (!data) { K.toast(K.t('restoreFailed'), true); return; }
-      var wasSame = sameData(data, S.data);
-      var back = K.normalize(data);
-      S.data = back;
-      S.lang = S.data.settings.lang || 'ar';
-      K.persist();
-      /* 2.13: read the file back before claiming anything */
-      var onDisk = null;
-      try { onDisk = K.N && K.N.loadData ? K.N.loadData() : null; } catch (e5) { onDisk = null; }
-      var wrote = !onDisk || sameData(JSON.parse(onDisk), back);
-      K.render();
-      if (!wrote) { K.toast(K.t('restoreFailed') + ' (write)', true); return; }
-      restoreReport(back, wasSame);
+      restorePreview(data, parsed);
     } else if (kind === 'pdf') {
       if (payload === 'ok') { K.toast(K.t('backupDone')); }
       else if (payload === 'cancel') { K.toast(K.t('backupCancel')); }
