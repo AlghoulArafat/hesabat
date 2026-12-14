@@ -882,6 +882,26 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   .rep-dates{grid-template-columns:1fr}
 }
 
+/* 2.39: the report's date boxes print dd/mm/yyyy, like the header, whatever the phone's locale */
+.datebox{position:relative;display:flex;align-items:center;gap:var(--sp-4)}
+.datefield{flex:1;min-width:0;border:1px solid var(--c-line-3);border-radius:var(--r-3);
+  background:var(--c-surface);color:var(--c-text);font-size:var(--fs-3);padding:var(--sp-12);
+  font-variant-numeric:tabular-nums;direction:ltr;text-align:end}
+.datefield:focus{outline:2px solid var(--c-brand-line);outline-offset:1px}
+.calbtn{flex:0 0 auto;width:44px;height:44px;border:1px solid var(--c-line-3);border-radius:var(--r-3);
+  background:var(--c-surface-2);color:var(--c-brand);display:flex;align-items:center;justify-content:center}
+.datenative{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+/* 2.39: the two export buttons under the period summary */
+.repexport{margin-top:var(--sp-12)}
+.repexport .btn{display:flex;align-items:center;justify-content:center;gap:var(--sp-4)}
+/* 2.39: one block per unit in the summary, so no two units ever share a total */
+.uniblk{border-top:1px solid var(--c-line);padding-top:var(--sp-8);margin-top:var(--sp-8)}
+.uniblk:first-child{border-top:0;padding-top:0;margin-top:0}
+.unih{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:var(--sp-4)}
+.unih b{font-size:var(--fs-2);color:var(--c-brand-deep)}
+.unih span{font-size:var(--fs-1);color:var(--c-text-3)}
+.uninote{font-size:var(--fs-1);color:var(--c-text-3);margin-top:var(--sp-8);line-height:1.6}
+
 </style>
 </head>
 <body>
@@ -1972,7 +1992,7 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.38',
+    version: '2.39',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -1987,6 +2007,10 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       appName: 'سجل الحسابات',
       debtsBook: 'دفتر الحسابات', cashBook: 'دفتر النقدية', settings: 'الإعدادات', more: 'المزيد',
       theme: 'المظهر', themeAuto: 'تلقائي', themeLight: 'فاتح', themeDark: 'ليلي',
+      pickDate: 'اختيار تاريخ',
+      byAccount: 'حسب الحساب', movements: 'الحركات', pdf: 'PDF',
+      unit: 'الوحدة', movesShort: 'حركة', movesAllUnits: 'عدد الحركات (كل الوحدات)',
+      mixedUnitsNote: 'كل وحدة على حدة — مفيش جمع بين وحدات مختلفة',
       periodReport: 'تقرير فترة', periodDesc: 'وارد وصادر وصافي وحركة الفترة',
       period: 'الفترة', thisMonth: 'الشهر ده', lastMonth: 'الشهر اللي فات', last3: 'آخر 3 شهور',
       ytd: 'من بداية السنة', custom: 'مخصص', apply: 'تطبيق',
@@ -2131,6 +2155,10 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       appName: 'Account Ledger',
       debtsBook: 'Accounts book', cashBook: 'Cash book', settings: 'Settings', more: 'More',
       theme: 'Appearance', themeAuto: 'Auto', themeLight: 'Light', themeDark: 'Dark',
+      pickDate: 'Pick a date',
+      byAccount: 'By account', movements: 'Movements', pdf: 'PDF',
+      unit: 'Unit', movesShort: 'moves', movesAllUnits: 'Movements (all units)',
+      mixedUnitsNote: 'Each unit on its own - different units are never added together',
       periodReport: 'Period report', periodDesc: 'In, out, net and activity for a period',
       period: 'Period', thisMonth: 'This month', lastMonth: 'Last month', last3: 'Last 3 months',
       ytd: 'Year to date', custom: 'Custom', apply: 'Apply',
@@ -2377,6 +2405,10 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var out = parts[0] + '.' + parts[1];
     return neg ? ('\u200E-' + out + '\u200E') : out;
   };
+  /* 2.39: a count is a count - 5, never 5.0 */
+  K.int = function (n) {
+    return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  };
   K.money = function (n, code) {
     var c = code || 'EGP';
     if (S.hide) { return '••• ' + K.curSym(c); }
@@ -2442,6 +2474,34 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var h = d.getHours(), m = d.getMinutes();
     return (h < 10 ? '0' + h : h) + ':' + (m < 10 ? '0' + m : m);
   };
+
+  /* 2.39: a native date input prints the browser's own format (11/30/2026 on an en-US phone)
+     while the app writes 30/11/2026. The report's boxes are ours: they show dd/mm/yyyy, take a
+     typed date in any of the three shapes, and still open the phone's picker behind the button. */
+  K.parseDMY = function (str) {
+    var t = String(str || '').trim();
+    if (!t) { return ''; }
+    var m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) { return m[1] + '-' + (m[2].length < 2 ? '0' + m[2] : m[2]) + '-' + (m[3].length < 2 ? '0' + m[3] : m[3]); }
+    m = t.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+    if (m) {
+      var d = +m[1], mo = +m[2], y = m[3];
+      if (d >= 1 && d <= 31 && mo >= 1 && mo <= 12) {
+        return y + '-' + (mo < 10 ? '0' + mo : mo) + '-' + (d < 10 ? '0' + d : d);
+      }
+    }
+    return '';
+  };
+  K.dateBox = function (id, iso, act) {
+    return '<div class="datebox">' +
+      '<input id="' + id + '" class="datefield" type="text" inputmode="numeric" autocomplete="off" ' +
+      'placeholder="dd/mm/yyyy" value="' + K.esc(K.fmtDate(iso)) + '">' +
+      '<button type="button" class="calbtn" data-act="' + act + '" data-for="' + id + '" aria-label="' +
+      K.esc(K.t('pickDate')) + '">' + K.ic('cal', 18) + '</button>' +
+      '<input id="' + id + '-native" class="datenative" type="date" tabindex="-1" aria-hidden="true" value="' +
+      K.esc(iso || '') + '"></div>';
+  };
+
   K.monthName = function (iso) {
     var p = String(iso || '').split('-');
     var mi = p.length === 3 ? (+p[1] - 1) : 0;
@@ -4795,10 +4855,28 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
   };
   A['rep-apply'] = function () {
     var r = K.repDefaults();
-    var f = String(val('rep-from') || ''), t = String(val('rep-to') || '');
+    var f = K.parseDMY(val('rep-from')), t = K.parseDMY(val('rep-to'));
     if (f && t && f > t) { var x = f; f = t; t = x; }
     r.from = f; r.to = t; r.quick = 'custom';
     K.render();
+  };
+  /* the phone's own picker, opened from the button and written back in our format */
+  A['rep-unit'] = function (el) {
+    K.repDefaults().unit = el.getAttribute('data-v') || '';
+    K.render();
+  };
+  A['rep-pick'] = function (el) {
+    var id = el.getAttribute('data-for') || 'rep-from';
+    var native = document.getElementById(id + '-native');
+    var box = document.getElementById(id);
+    if (!native) { return; }
+    if (box) { native.value = K.parseDMY(box.value) || native.value || ''; }
+    try {
+      if (native.showPicker) { native.showPicker(); } else { native.focus(); native.click(); }
+    } catch (e) { native.focus(); }
+    native.onchange = function () {
+      if (box && native.value) { box.value = K.fmtDate(native.value); }
+    };
   };
   A['rep-acct'] = function (el) {
     K.repDefaults().acct = el.getAttribute('data-v') || 'all';
@@ -6170,12 +6248,46 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     });
   };
 
-  /* the summary and the chart buckets, computed once per render */
-  K.repSummary = function () {
+  /* ================= 2.39: units are never added together =================
+     The book keeps pounds, dollars and grams of gold in the same list. One total across them
+     would be a number with no meaning, so every sum here is per unit; only the movement count
+     runs across all of them. */
+  K.repUnits = function (rows) {
+    var all = rows || K.repRows();
+    var base = S.data.settings.cur || 'EGP';
+    var map = {}, order = [];
+    all.forEach(function (e) {
+      var c = e.cur || base;
+      if (!map[c]) { map[c] = { code: c, n: 0, in: 0, out: 0 }; order.push(c); }
+      var v = Number(e.amount) || 0;
+      if (e.type === 'payment') { map[c].out += v; } else { map[c].in += v; }
+      map[c].n++;
+    });
+    order.sort(function (a, b) {
+      if (map[b].n !== map[a].n) { return map[b].n - map[a].n; }
+      return (map[b].in + map[b].out) - (map[a].in + map[a].out);
+    });
+    return order.map(function (k) { return map[k]; });
+  };
+  /* the unit the chart and the exports follow: the one he picked, else the busiest in the period */
+  K.repUnitSel = function (units) {
     var r = K.repDefaults();
+    var ok = false;
+    (units || []).forEach(function (u) { if (u.code === r.unit) { ok = true; } });
+    if (!ok) { r.unit = (units && units.length) ? units[0].code : (S.data.settings.cur || 'EGP'); }
+    return r.unit;
+  };
+
+  /* the summary and the chart buckets for one unit, computed once per render */
+  K.repSummary = function (code) {
+    var r = K.repDefaults();
+    var base = S.data.settings.cur || 'EGP';
     var rows = K.repRows();
+    var units = K.repUnits(rows);
+    var sel = code || K.repUnitSel(units);
+    var mine = rows.filter(function (e) { return (e.cur || base) === sel; });
     var inSum = 0, outSum = 0;
-    rows.forEach(function (e) {
+    mine.forEach(function (e) {
       var v = Number(e.amount) || 0;
       if (e.type === 'payment') { outSum += v; } else { inSum += v; }
     });
@@ -6183,11 +6295,10 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var byMonth = false;
     if (r.from && r.to) {
       var d1 = new Date(r.from + 'T00:00:00'), d2 = new Date(r.to + 'T00:00:00');
-      var days = Math.round((d2 - d1) / 86400000) + 1;
-      byMonth = days > 62;
+      byMonth = (Math.round((d2 - d1) / 86400000) + 1) > 62;
     }
     var buckets = {}, order = [];
-    rows.forEach(function (e) {
+    mine.forEach(function (e) {
       var key = byMonth ? (e.date || '').slice(0, 7) : (e.date || '');
       if (!buckets[key]) { buckets[key] = { key: key, in: 0, out: 0 }; order.push(key); }
       var v = Number(e.amount) || 0;
@@ -6197,7 +6308,8 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
     var list = order.map(function (k) { return buckets[k]; });
     var max = 0;
     list.forEach(function (b) { max = Math.max(max, b.in, b.out); });
-    return { inSum: inSum, outSum: outSum, net: inSum - outSum, count: rows.length,
+    return { unit: sel, units: units, mixed: units.length > 1, inSum: inSum, outSum: outSum,
+             net: inSum - outSum, count: mine.length, totalCount: rows.length,
              buckets: list, max: max, byMonth: byMonth };
   };
 
@@ -6208,8 +6320,8 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
   K.views.period = function () {
     var r = K.repDefaults();
-    var cur = S.data.settings.cur || 'EGP';
     var sum = K.repSummary();
+    var sel = sum.unit, units = sum.units;
     var quick = [['month', 'thisMonth'], ['last', 'lastMonth'], ['last3', 'last3'],
                  ['ytd', 'ytd'], ['custom', 'custom']];
     var chips = '<div class="chips">' + quick.map(function (q) {
@@ -6219,9 +6331,9 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
 
     var dates = '<div class="two rep-dates">' +
       '<div class="field"><label>' + K.t('rangeFrom') + '</label>' +
-      '<input id="rep-from" type="date" value="' + K.esc(r.from || '') + '"></div>' +
+      K.dateBox('rep-from', r.from, 'rep-pick') + '</div>' +
       '<div class="field"><label>' + K.t('rangeTo') + '</label>' +
-      '<input id="rep-to" type="date" value="' + K.esc(r.to || '') + '"></div></div>' +
+      K.dateBox('rep-to', r.to, 'rep-pick') + '</div></div>' +
       '<button class="btn primary" data-act="rep-apply">' + K.t('apply') + '</button>';
 
     var acct = '<div class="seg">' +
@@ -6235,25 +6347,45 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
           a[0] + '">' + K.t(a[1]) + '</button>';
       }).join('') + '</div>';
 
-    var sumCard = '<div class="card repsum">' +
-      '<div class="rowsum"><span class="k">' + K.t('totalIn') + '</span>' +
-      '<span class="v in">' + K.esc(K.money(sum.inSum, cur)) + '</span></div>' +
-      '<div class="rowsum"><span class="k">' + K.t('totalOut') + '</span>' +
-      '<span class="v out">' + K.esc(K.money(sum.outSum, cur)) + '</span></div>' +
-      '<div class="rowsum total"><span class="k">' + K.t('net') + '</span>' +
-      '<span class="v">' + K.esc(K.money(sum.net, cur)) + '</span></div>' +
-      '<div class="rowsum"><span class="k">' + K.t('moves') + '</span>' +
-      '<span class="v num">' + K.num(sum.count, cur).replace(/[^\d.,-]/g, '') + '</span></div></div>';
+    function rowIn(v, c) {
+      return '<div class="rowsum"><span class="k">' + K.t('totalIn') + '</span>' +
+        '<span class="v in">' + K.esc(K.money(v, c)) + '</span></div>';
+    }
+    function rowOut(v, c) {
+      return '<div class="rowsum"><span class="k">' + K.t('totalOut') + '</span>' +
+        '<span class="v out">' + K.esc(K.money(v, c)) + '</span></div>';
+    }
+    function rowNet(v, c) {
+      return '<div class="rowsum total"><span class="k">' + K.t('net') + '</span>' +
+        '<span class="v">' + K.esc(K.money(v, c)) + '</span></div>';
+    }
+    function rowCount(n) {
+      return '<div class="rowsum"><span class="k">' + K.t('moves') + '</span>' +
+        '<span class="v num">' + K.int(n) + '</span></div>';
+    }
+
+    var sumCard;
+    if (!sum.mixed) {
+      sumCard = '<div class="card repsum">' + rowIn(sum.inSum, sel) + rowOut(sum.outSum, sel) +
+        rowNet(sum.net, sel) + rowCount(sum.totalCount) + '</div>';
+    } else {
+      sumCard = '<div class="card repsum">' + units.map(function (u) {
+        return '<div class="uniblk"><div class="unih"><b>' + K.esc(K.curName(u.code)) + '</b>' +
+          '<span>' + K.int(u.n) + ' ' + K.t('movesShort') + '</span></div>' +
+          rowIn(u.in, u.code) + rowOut(u.out, u.code) + rowNet(u.in - u.out, u.code) + '</div>';
+      }).join('') + rowCount(sum.totalCount) +
+        '<div class="uninote">' + K.t('mixedUnitsNote') + '</div></div>';
+    }
 
     var chart;
     if (!sum.count) {
-      chart = '<div class="card"><h3>' + K.t('chartTitle') + '</h3>' +
-        '<div class="empty"><div class="big">' + K.ic('chart', 28) + '</div>' +
+      chart = '<div class="card"><h3>' + K.t('chartTitle') + (sum.mixed ? ' · ' + K.esc(K.curName(sel)) : '') +
+        '</h3><div class="empty"><div class="big">' + K.ic('chart', 28) + '</div>' +
         '<p>' + K.t('noMovesPeriod') + '</p><span class="hint">' + K.t('noMovesPeriodHint') + '</span></div></div>';
     } else {
-      chart = '<div class="card"><h3>' + K.t('chartTitle') + ' · ' +
-        K.t(sum.byMonth ? 'byMonth' : 'byDay') + '</h3>' +
-        '<div class="chart" role="img" aria-label="' + K.esc(K.t('chartTitle')) + '">' +
+      chart = '<div class="card"><h3>' + K.t('chartTitle') + ' · ' + K.esc(K.curName(sel)) + ' · ' +
+        K.t(sum.byMonth ? 'byMonth' : 'byDay') + '</h3>' + unitChips(sum) +
+        '<div class="chart" role="img" aria-label="' + K.esc(K.t('chartTitle') + ' ' + K.curName(sel)) + '">' +
         '<div class="bars">' + sum.buckets.map(function (b) {
           var lbl = sum.byMonth ? b.key.slice(5) : String(Number(b.key.slice(8)));
           return '<div class="buck"><div class="pair">' +
@@ -6265,10 +6397,14 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
         '<span><i class="sw out"></i>' + K.t('typeOut') + '</span></div></div></div>';
     }
 
+    var exports = '<div class="two repexport">' +
+      '<button class="btn" data-act="pdf-period">' + K.ic('download', 16) + ' ' + K.t('pdf') + '</button>' +
+      '<button class="btn" data-act="xlsx-period">' + K.ic('download', 16) + ' ' + K.t('excel') + '</button></div>';
+
     var body = '<div class="card"><h3>' + K.t('period') + '</h3>' + chips + dates + '</div>' +
       '<div class="card"><h3>' + K.t('account') + '</h3>' + acct +
       '<h3 style="margin-top:12px">' + K.t('moveType') + '</h3>' + type + '</div>' +
-      sumCard + chart;
+      sumCard + exports + chart;
 
     return {
       top: '<button class="circle ghost" data-act="back">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
@@ -6278,6 +6414,151 @@ body.kbd .nav,body.kbd .fab,body.kbd .actionbar{display:none !important}
       body: body,
       nav: false
     };
+  };
+
+  /* the unit chips, only when the period holds more than one unit */
+  function unitChips(sum) {
+    if (!sum.mixed) { return ''; }
+    return '<div class="chips">' + sum.units.map(function (u) {
+      return '<button class="chipbtn' + (u.code === sum.unit ? ' on' : '') + '" data-act="rep-unit" data-v="' +
+        u.code + '">' + K.esc(K.curName(u.code)) + '</button>';
+    }).join('') + '</div>';
+  }
+
+  /* ================= 2.39: the period report leaves the phone =================
+     Both files are drawn from K.repRows() and K.repSummary(), the same two functions the
+     screen draws, and split by unit exactly like the screen, so a printed page can never
+     disagree with what the man just saw - and no unit is ever added to another. */
+  function repPeriodLabel() {
+    var r = K.repDefaults();
+    return (r.from ? K.fmtDate(r.from) : '…') + ' — ' + (r.to ? K.fmtDate(r.to) : '…');
+  }
+  function repFilterLabel() {
+    var r = K.repDefaults();
+    var a = r.acct === 'customer' ? K.t('mainOnly') : (r.acct === 'supplier' ? K.t('subOnly') : K.t('kindAll'));
+    var t = r.type === 'debt' ? K.t('typeIn') : (r.type === 'payment' ? K.t('typeOut') : K.t('kindAll'));
+    return K.t('account') + ': ' + a + ' · ' + K.t('moveType') + ': ' + t;
+  }
+  function repRowsOf(code) {
+    var base = S.data.settings.cur || 'EGP';
+    return K.repRows().filter(function (e) { return (e.cur || base) === code; })
+      .sort(function (a, b) {
+        if (a.date === b.date) { return (b.ts || 0) - (a.ts || 0); }
+        return a.date < b.date ? 1 : -1;
+      });
+  }
+  /* the rows of one unit, as report cells */
+  function repTableRows(code) {
+    return repRowsOf(code).map(function (e) {
+      var p = K.party(e.pid) || { name: '—' };
+      var out = e.type === 'payment';
+      return [K.fmtDate(e.date), p.name, K.t(out ? 'typeOut' : 'typeIn'),
+              (out ? '-' : '+') + K.num(Number(e.amount) || 0, code), e.note || '-'];
+    });
+  }
+  /* per-account totals inside one unit, from the same rows */
+  function repByAccount(code) {
+    var map = {}, order = [];
+    repRowsOf(code).forEach(function (e) {
+      var p = K.party(e.pid) || { name: '—' };
+      var k = p.id || p.name;
+      if (!map[k]) { map[k] = { name: p.name, in: 0, out: 0, n: 0 }; order.push(k); }
+      var v = Number(e.amount) || 0;
+      if (e.type === 'payment') { map[k].out += v; } else { map[k].in += v; }
+      map[k].n++;
+    });
+    order.sort(function (a, b) { return (map[b].in + map[b].out) - (map[a].in + map[a].out); });
+    return order.map(function (k) { return map[k]; });
+  }
+
+  K.specPeriod = function () {
+    var sum = K.repSummary();
+    var spec = head(K.t('periodReport'));
+    spec.meta = K.t('generatedOn') + ': ' + K.fmtDate(K.today()) + ' · ' + repPeriodLabel();
+    spec.blocks.push({ type: 'note', text: repPeriodLabel() + ' · ' + repFilterLabel() });
+    var units = sum.units.length ? sum.units : [{ code: sum.unit, n: 0, in: 0, out: 0 }];
+    units.forEach(function (u) {
+      var c = u.code, sym = K.curSym(c);
+      spec.blocks.push({ type: 'section', title: K.curName(c) + ' (' + K.int(u.n) + ')' });
+      spec.blocks.push({
+        type: 'boxes',
+        items: [
+          { label: K.t('totalIn') + ' ' + sym, value: K.num(u.in, c), color: 'green' },
+          { label: K.t('totalOut') + ' ' + sym, value: K.num(u.out, c), color: 'red' },
+          { label: K.t('net') + ' ' + sym, value: K.num(u.in - u.out, c), color: (u.in - u.out) >= 0 ? 'green' : 'red' },
+          { label: K.t('moves'), value: K.int(u.n) }
+        ]
+      });
+      var acc = repByAccount(c);
+      if (acc.length) {
+        spec.blocks.push({
+          type: 'table',
+          cols: [
+            { title: K.t('account'), w: 3.0 },
+            { title: K.t('typeIn'), w: 1.5, align: 'end' },
+            { title: K.t('typeOut'), w: 1.5, align: 'end' },
+            { title: K.t('net'), w: 1.5, align: 'end' },
+            { title: K.t('moves'), w: 1.0, align: 'end' }
+          ],
+          rows: acc.map(function (a) {
+            return [a.name, K.num(a.in, c), K.num(a.out, c), K.num(a.in - a.out, c), K.int(a.n)];
+          }),
+          footer: [K.t('totals'), K.num(u.in, c), K.num(u.out, c), K.num(u.in - u.out, c), K.int(u.n)]
+        });
+      }
+      var rows = repTableRows(c);
+      spec.blocks.push({ type: 'section', title: K.t('movements') + ' · ' + K.curName(c) + ' (' + K.int(rows.length) + ')' });
+      spec.blocks.push({
+        type: 'table',
+        cols: [
+          { title: K.t('date'), w: 1.4, align: 'end' },
+          { title: K.t('account'), w: 2.4 },
+          { title: K.t('type'), w: 1.2 },
+          { title: K.t('amount') + ' (' + sym + ')', w: 1.9, align: 'end' },
+          { title: K.t('note'), w: 2.6 }
+        ],
+        rows: rows.length ? rows : [[K.fmtDate(K.today()), K.t('noMovesPeriod'), '', '', '']],
+        footer: [K.t('totals'), '', '', K.num(u.in - u.out, c), K.int(u.n)]
+      });
+    });
+    spec.blocks.push({ type: 'note', text: K.t('movesAllUnits') + ': ' + K.int(sum.totalCount) +
+      (sum.mixed ? ' · ' + K.t('mixedUnitsNote') : '') });
+    return spec;
+  };
+  K.actions['pdf-period'] = function () {
+    K.openReport(K.specPeriod(), K.fileName(K.t('periodReport') + ' ' + repPeriodLabel().replace(/[\/ ]/g, '-'), '.pdf'));
+  };
+  K.actions['xlsx-period'] = function () {
+    if (!K.N) { K.toast('no native', true); return; }
+    if (!window.KXlsx) { K.logErr('xlsx', 'missing'); K.toast(K.t('exportFailed'), true); return; }
+    if (S.exporting) { return; }
+    var sum = K.repSummary();
+    var units = sum.units.length ? sum.units : [{ code: sum.unit, n: 0, in: 0, out: 0 }];
+    var head1 = [[K.t('periodReport')], [repPeriodLabel()], [repFilterLabel()], [],
+      [K.t('unit'), K.t('totalIn'), K.t('totalOut'), K.t('net'), K.t('moves')]];
+    units.forEach(function (u) {
+      head1.push([K.curName(u.code), u.in, u.out, u.in - u.out, u.n]);
+    });
+    head1.push([]);
+    head1.push([K.t('movesAllUnits'), sum.totalCount]);
+    if (sum.mixed) { head1.push([K.t('mixedUnitsNote')]); }
+    var sheets = [{ name: K.t('totals'), rows: head1 }];
+    units.forEach(function (u) {
+      var t = [[K.t('date'), K.t('account'), K.t('type'), K.t('amount'), K.t('currency'), K.t('note')]];
+      repRowsOf(u.code).forEach(function (e) {
+        var p = K.party(e.pid) || { name: '—' };
+        t.push([K.fmtDate(e.date), p.name, K.t(e.type === 'payment' ? 'typeOut' : 'typeIn'),
+                Number(e.amount) || 0, K.curName(u.code), e.note || '']);
+      });
+      t.push([K.t('totals'), '', '', u.in - u.out, K.curName(u.code), '']);
+      sheets.push({ name: K.curName(u.code), rows: t });
+    });
+    S.exporting = true;
+    var bytes = window.KXlsx.build(sheets);
+    var res = K.N.saveFile(window.KXlsx.toBase64(bytes),
+      K.fileName(K.t('periodReport') + ' ' + repPeriodLabel().replace(/[\/ ]/g, '-'), '.xlsx'),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    if (res !== 'started') { S.exporting = false; K.logErr('xlsx', res); K.toast(K.t('exportFailed'), true); }
   };
 
   /* ---------------- html preview ---------------- */
