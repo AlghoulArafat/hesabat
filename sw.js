@@ -1,6 +1,6 @@
 /* Hesabat Personal - flat build service worker.
    Everything lives in index.html, so the shell is one file. Bump CACHE when the page changes. */
-var CACHE = 'hesabat-flat-2.50-3';
+var CACHE = 'hesabat-flat-2.51-3';
 var FILES = ['./', './index.html', './manifest.webmanifest'];
 
 self.addEventListener('install', function (e) {
