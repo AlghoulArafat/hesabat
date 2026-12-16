@@ -1172,3 +1172,12 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
   .trs{white-space:normal}
   .trdays{padding:2px 7px}
 }
+
+/* 2.63: the selection bar has to fit a 320 phone whole - the three buttons were 34px wider than
+   the screen and the cancel button was cut off at the left edge. Smaller type and tighter
+   padding only on that width, and the labels keep their words. */
+@media (max-width:340px){
+  .actionbar.selbar{gap:4px;padding-left:6px;padding-right:6px}
+  .actionbar.selbar button{font-size:11.5px;padding:var(--sp-12) 4px;letter-spacing:-.2px}
+  .actionbar.selbar .ghostb{padding:var(--sp-12) 8px}
+}

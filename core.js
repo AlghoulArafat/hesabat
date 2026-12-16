@@ -18,7 +18,7 @@
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.62',
+    version: '2.63',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
