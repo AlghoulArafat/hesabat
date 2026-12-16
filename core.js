@@ -18,7 +18,7 @@
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.65',
+    version: '2.66',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -1851,6 +1851,10 @@
         K.xbtn(ev.target.value);
         var cl = document.getElementById('cash-body');
         if (cl && K.cashRows) { cl.innerHTML = K.cashRows(); }
+        /* 2.66: the card above the list follows the same keystroke - it used to wait for a
+           full render, so on the phone it kept the old figures while the rows narrowed */
+        var ct = document.getElementById('cash-totals');
+        if (ct && K.cashCard) { ct.innerHTML = K.cashCard(); }
         var csr = document.getElementById('sec-row');
         if (csr && K.cashSec) { csr.innerHTML = K.cashSec(); }
         if (K.pinnedHeights) { K.pinnedHeights(); }

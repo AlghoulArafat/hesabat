@@ -205,7 +205,6 @@ textarea{resize:none}
    the movement rows, where the man selects to pick a movement. A typing box always keeps it. */
 html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea,select,[contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
-.list .row,.list .op{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .svg-ic{display:block;flex:0 0 auto}
 .ic{display:inline-flex;align-items:center;justify-content:center}
 
@@ -1068,6 +1067,8 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 #app.fixed .content.nonav{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 #app.fixed .content.withbar{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 #app.fixed .shell-scroll{background:var(--c-surface)}
+/* 2.66: the trash scrolls too, but its rows are a card on the page - the box itself stays clear */
+#app.fixed .shell-scroll.plain{background:transparent;padding-bottom:var(--sp-8)}
 #app.fixed .shell-scroll .list{background:transparent;box-shadow:none;border-radius:0}
 #app.fixed{height:100%;overflow:hidden}
 #app.fixed .content{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}

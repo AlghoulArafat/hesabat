@@ -674,11 +674,13 @@
     }).join('') + '</div>';
   };
 
-  K.views.cash = function () {
+  /* 2.66: the card is one function so the search can redraw it on every keystroke - the same
+     thing the accounts book does with K.debtsTotals */
+  K.cashCard = function () {
     var cur = K.ccyActive('cash');
     var t = cashTotalsFor(cur);
     /* 2.27: the remaining balance lives inside the same white card, pinned with it */
-    var totals = '<div class="totals">' + ccyChips('cash') +
+    return '<div class="totals">' + ccyChips('cash') +
       '<div class="totrow">' +
       '<div class="tot"><span class="lbl">' + K.t('income') + '</span>' +
       '<span class="amt green">' + K.money(t.in, cur) + '</span></div>' +
@@ -688,8 +690,12 @@
       '<div class="cashbal"><span class="lbl">' + K.t('balance') + '</span>' +
       '<span class="amt ' + ((t.in - t.out) >= 0 ? 'green' : 'red') + '">' +
       K.money(t.in - t.out, cur) + '</span></div></div>';
+  };
+
+  K.views.cash = function () {
+    var cur = K.ccyActive('cash');
     /* 2.26: the cash card is pinned the same way as the accounts card */
-    totals = '<div id="cash-totals">' + totals + '</div>';
+    var totals = '<div id="cash-totals">' + K.cashCard() + '</div>';
     var balance = '';
     var toolbar = '<div class="toolbar">' +
       '<div class="searchbox">' + K.ic('search', 17) +
@@ -834,9 +840,11 @@
       K.kvRow(K.t('cashBook'), K.t('cashBook')) +
       K.kvRow(K.t('balanceAfter'), K.money(K.cashRunAfter(c), cur)) + '</div>';
     return {
-      top: '<div class="who"><div class="txt"><h1>' + K.t('cashPreview') + '</h1>' +
-        '<span class="sub">' + K.esc(K.t('cashBook')) + '</span></div></div>' +
-        '<button class="circle ghost" data-act="back-cashview">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>',
+      /* 2.66: the button is the first child, the way storeTop and every other page do it -
+         in rtl the first child sits on the right edge */
+      top: '<button class="circle ghost" data-act="back-cashview">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
+        '<div class="who"><div class="txt"><h1>' + K.t('cashPreview') + '</h1>' +
+        '<span class="sub">' + K.esc(K.t('cashBook')) + '</span></div></div>',
       body: body,
       nav: false,
       actionbar: '<div class="actionbar">' +
@@ -865,9 +873,9 @@
       (it.note ? K.kvRow(K.t('note'), it.note) : '') +
       K.kvRow(K.t('trashLeft'), K.t('trashDays') + ' ' + K.trashDaysLeft(t) + ' ' + K.t('trashDay')) + '</div>';
     return {
-      top: '<div class="who"><div class="txt"><h1>' + K.t('trashPreview') + '</h1>' +
-        '<span class="sub">' + K.esc(K.t('trashTitle')) + '</span></div></div>' +
-        '<button class="circle ghost" data-act="back-trashview">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>',
+      top: '<button class="circle ghost" data-act="back-trashview">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
+        '<div class="who"><div class="txt"><h1>' + K.t('trashPreview') + '</h1>' +
+        '<span class="sub">' + K.esc(K.t('trashTitle')) + '</span></div></div>',
       body: body,
       nav: false,
       actionbar: '<div class="actionbar"><button class="pri" data-act="trash-restore" data-id="' + K.esc(t.id) + '">' +
@@ -938,8 +946,11 @@
       top: '<button class="circle ghost" data-act="back-trash">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
         '<div class="who"><div class="txt"><h1>' + K.t('trashTitle') + '</h1>' +
         '<span class="sub">' + list.length + ' ' + K.t('trashItems') + '</span></div></div>',
-      body: '<div class="trhint">' + K.t('trashHint') + '</div>' + rows +
-        '<div class="trhint">' + K.t('trashAuto') + '</div>',
+      /* 2.66: the rows live in a scroll box like every other shell page - without it the page
+         was cut at the fold and nothing scrolled. The 30-day line scrolls with the list. */
+      body: '<div class="shell-scroll plain">' +
+        '<div class="trhint">' + K.t('trashHint') + '</div>' + rows +
+        '<div class="trhint">' + K.t('trashAuto') + '</div></div>',
       nav: false,
       shell: true
     };
