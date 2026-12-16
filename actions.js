@@ -531,7 +531,11 @@
      "Every row" is what the filter shows right now - the list the count in the section row names. */
   A['sel-toggle'] = function () {
     if (!S.select) { S.select = true; S.picked = {}; K.render(); return; }
-    var ids = S.view === 'cash' ? K.visibleCashIds() : K.visiblePartyIds();
+    /* 2.64: the statement page selects its own movements, the books select their rows */
+    var ids;
+    if (S.view === 'cash') { ids = K.visibleCashIds(); }
+    else if (S.view === 'party') { ids = K.visibleEntryIds(); }
+    else { ids = K.visiblePartyIds(); }
     var all = ids.length > 0 && ids.every(function (id) { return !!S.picked[id]; });
     S.picked = {};
     if (!all) { ids.forEach(function (id) { S.picked[id] = 1; }); }

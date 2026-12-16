@@ -329,6 +329,18 @@
      every row on every keystroke of the note search. The search and the filters still run over
      every movement; only the drawing is cut, and the rest comes on scroll or on the button. */
   K.STEP = 50;
+  /* 2.64: the movements the statement page is showing right now - the same filter the rows use -
+     so select-all inside an account means what it says and never reaches a hidden movement */
+  K.visibleEntryIds = function () {
+    var p = K.party(S.partyId);
+    if (!p) { return []; }
+    var q = String(S.pq || '').toLowerCase();
+    return K.entriesLive(p.id).filter(function (e) {
+      if (!K.partyMatch(e.date)) { return false; }
+      return q ? String(e.note || '').toLowerCase().indexOf(q) >= 0 : true;
+    }).map(function (e) { return e.id; });
+  };
+
   K.partyRows = function (p, all) {
     if (!p) { return { html: '', total: 0, shown: 0, drawn: 0 }; }
     var cur = p.cur || 'EGP';
