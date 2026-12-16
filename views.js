@@ -243,9 +243,11 @@
     if (S.sort === 'name') {
       arr.sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
     } else if (S.sort === 'newest') {
+      /* 2.72: the moment of the last movement, hour included, as a real number. An account with
+         no live movement has 0 and goes to the end of the list - its creation date is not news. */
       arr.sort(function (a, b) {
-        var da = K.lastDate(a), db = K.lastDate(b);
-        if (da !== db) { return da < db ? 1 : -1; }
+        var ta = K.lastTs(a), tb = K.lastTs(b);
+        if (ta !== tb) { return tb - ta; }
         return String(a.name).localeCompare(String(b.name));
       });
     } else if (S.sort === 'currency') {
@@ -302,12 +304,17 @@
           '<span class="n">(' + list.filter(function (x) { return (x.cur || 'EGP') === cur; }).length + ')</span></div>';
       }
       var last = '';
-      var ents = K.entriesLive(p.id);
+      var liveAll = K.entriesLive(p.id);
+      var ents = liveAll;
       if (rng) { ents = ents.filter(function (e) { return K.monthMatches(e.date); }); }
       if (ents.length) {
         var newest = ents[0];
         ents.forEach(function (e) { if ((e.date || '') > (newest.date || '')) { newest = e; } });
         last = K.since(newest.date);
+      } else if (!liveAll.length) {
+        /* 2.72: an account that never moved says so. It used to print its creation day, so it
+           read «اليوم» while the newest sort rightly put it at the end of the list. */
+        last = K.t('noMovement');
       } else if (p.created) {
         last = K.since(p.created);
       }

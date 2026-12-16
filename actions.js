@@ -11,12 +11,14 @@
   /* ---------------- clear the search (2.12) ---------------- */
   K.actions['clear-search'] = function () {
     S.q = '';
+    K.uiSync({ scroll: false });
     K.render();
     var inp = document.querySelector('input[data-act=search]');
     if (inp) { inp.focus(); }
   };
   K.actions['clear-search-party'] = function () {
     S.pq = '';
+    K.uiSync({ scroll: false });
     S.pqLimit = K.STEP;
     K.render();
     var inp = document.querySelector('input[data-act=search-party]');
@@ -24,6 +26,7 @@
   };
   K.actions['clear-search-cash'] = function () {
     S.cq = '';
+    K.uiSync({ scroll: false });
     K.render();
     var inp = document.querySelector('input[data-act=search-cash]');
     if (inp) { inp.focus(); }
@@ -127,14 +130,16 @@
     /* 2.69: settings remembers the page it was opened from - its parent is "wherever I was" */
     if (to === 'settings') { S.settingsFrom = S.view; }
     K.closeSheet();
-    S.q = ''; S.cq = ''; S.select = false; S.picked = {};
+    /* 2.72: the searches belong to their pages now - leaving one is not a reason to wipe it */
+    S.select = false; S.picked = {};
     K.go(to);
   };
   /* every back chevron steps the history back instead of pushing a new screen */
   /* 2.69: one back step for the whole app - close what is open, then the page's logical
      parent. No screen change here goes through the browser history. */
   A['back'] = function () {
-    S.q = ''; S.pq = '';
+    /* 2.72: the search and the scroll of the page being left are kept, not cleared */
+    K.uiSync();
     if (document.getElementById('discard-layer')) { K.closeDiscard(); return; }
     if (S.select) { S.select = false; S.picked = {}; K.render(); return; }
     var root = document.getElementById('sheet-root');
@@ -148,18 +153,19 @@
   /* 2.62 (item 3): the report button opens the account's own totals page */
   A['open-report'] = function (el) {
     var id = el.getAttribute('data-pid') || el.getAttribute('data-id') || S.partyId;
-    S.rq = '';
-    S.rsort = 'new';
+    K.uiSync();
     S.reportPid = id;
     K.go('report', { partyId: id });
   };
   A['back-report'] = function () { K.back(); };
   A['sort-report'] = function () {
     S.rsort = (S.rsort === 'old') ? 'new' : 'old';
+    K.uiSync({ durable: true });
     K.render();
   };
   A['clear-search-report'] = function () {
     S.rq = '';
+    K.uiSync({ scroll: false });
     K.render();
     var inp = document.querySelector('input[data-act=search-report]');
     if (inp) { inp.focus(); }
@@ -172,14 +178,19 @@
     /* 2.23: changing the tab drops the selection - nothing is archived or deleted by it */
     if (S.select) { S.select = false; S.picked = {}; }
     var to = el.getAttribute('data-v');
+    if (to === S.tab) { return; }
+    /* 2.72: the two lists are two elements - each has its own sort, filter, search and place */
+    K.uiSync();
     /* 2.25: a short slide that shows which way the tabs moved */
-    if (to !== S.tab) { S.slide = (to === 'supplier') ? 'fromright' : 'fromleft'; }
+    S.slide = (to === 'supplier') ? 'fromright' : 'fromleft';
     S.tab = to;
-    S.q = '';
+    K.uiApply();
     K.render();
+    K.uiRestoreScroll();
   };
   A['open-summary'] = function () {
-    S.sq = '';
+    /* 2.72: the totals page comes back with its own search and date filter */
+    K.uiSync();
     K.go('summary');
   };
   A['back-summary'] = function () { K.back(); };
@@ -194,6 +205,7 @@
      from the same functions the typing path uses, and the list keeps the place it was scrolled to. */
   A['clear-search-summary'] = function () {
     S.sq = '';
+    K.uiSync({ scroll: false });
     var box = document.getElementById('sum-body');
     var keep = box ? box.scrollTop : 0;
     var sbox = document.getElementById('sum-totals');
@@ -244,6 +256,7 @@
   };
   A['set-sort'] = function (el) {
     S.sort = el.getAttribute('data-v') || 'balance';
+    K.uiSync({ durable: true });
     K.closeSheet();
     K.render();
   };
@@ -315,15 +328,19 @@
   function monthSet(m, f, t) {
     if (monthTarget === 'sum') {
       S.smonth = m; S.sfrom = f || ''; S.sto = t || '';
+      K.uiSync({ durable: true });
       return;
     }
     if (monthTarget === 'party') {
       S.pmonth = m; S.pfrom = f || ''; S.pto = t || '';
       S.pqLimit = K.STEP;
+      K.uiSync({ durable: true });
       return;
     }
     S.month = m; S.from = f || ''; S.to = t || '';
     S.select = false; S.picked = {};
+    /* 2.72: the date filter is this element's own, and it is kept after a restart */
+    K.uiSync({ durable: true });
   }
   function monthSheet(target) {
     monthTarget = target || 'list';

@@ -18,7 +18,7 @@
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.71',
+    version: '2.72',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -259,6 +259,7 @@
       minTwo: 'دقيقتان',
       minFew: 'دقائق',
       minMany: 'دقيقة',
+      noMovement: 'لا توجد حركة',
     },
     en: {
       appName: 'Account Ledger',
@@ -490,6 +491,7 @@
       minTwo: '2 minutes',
       minFew: 'minutes',
       minMany: 'minutes',
+      noMovement: 'No movement',
     }
   };
 
@@ -1067,6 +1069,25 @@
     if (!out.length) { out = [allow.indexOf(def) >= 0 ? def : allow[0]]; }
     return out;
   };
+  /* 2.72: the moment of the last movement, not its day. The old version compared the date strings
+     and fell back to the account's creation date, so an account whose movement had been archived
+     looked untouched and landed in the middle of accounts that moved yesterday. Now the hour counts,
+     a real number is compared, and an account with no live movement is 0 - last in the list. */
+  K.dateTs = function (iso) {
+    var p = String(iso || '').split('-');
+    if (p.length !== 3) { return 0; }
+    var t = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), 0, 0, 0, 0).getTime();
+    return isNaN(t) ? 0 : t;
+  };
+  K.lastTs = function (p) {
+    var last = 0;
+    K.entriesLive(p.id).forEach(function (e) {
+      var t = Number(e.ts) || K.dateTs(e.date);
+      if (t > last) { last = t; }
+    });
+    return last;
+  };
+  /* kept for the callers that only want the day the last movement carries */
   K.lastDate = function (p) {
     var last = p.created || '';
     K.entriesLive(p.id).forEach(function (e) { if ((e.date || '') > last) { last = e.date || ''; } });
@@ -1464,6 +1485,111 @@
       S.histDepth = (S.histDepth || 0) + 1;
     } catch (e) { }
   };
+  /* ---------- 2.72: one memory per element ----------
+     The accounts list, every account, the cash book, the archive, the trash, the totals page and
+     the settings page each keep their own sort, date filter, search and scroll position. Nothing
+     is shared: changing one never moves another, not even two accounts side by side.
+
+     Two lifetimes, kept apart on purpose:
+       - the sort and the date filter are written into the data file (settings.ui) and survive a
+         restart;
+       - the search and the scroll live in memory only (K.uiStore) - they survive moving around
+         the app and are gone the next time it opens. The search is cleared only by its own x. */
+  K.uiStore = {};
+  K.uiPendingScroll = 0;
+
+  /* the element the page on screen belongs to */
+  K.uiKey = function () {
+    var v = S.view;
+    if (v === 'debts') { return 'debts:' + (S.tab === 'supplier' ? 'supplier' : 'customer'); }
+    if (v === 'party') { return 'party:' + (S.partyId || ''); }
+    if (v === 'report') { return 'report:' + (S.reportPid || S.partyId || ''); }
+    if (v === 'archive') { return 'archive:' + (S.archKind === 'cash' ? 'cash' : 'debts'); }
+    if (v === 'closing') { return 'closing:' + (S.closingId || ''); }
+    if (v === 'trashview') { return 'trash'; }
+    return v || 'debts';
+  };
+  /* which of the live values this element owns, and where they live */
+  function uiMap(key) {
+    if (key.indexOf('debts:') === 0) {
+      return { sort: 'sort', month: 'month', from: 'from', to: 'to', q: 'q' };
+    }
+    if (key === 'cash') { return { month: 'month', from: 'from', to: 'to', q: 'cq' }; }
+    if (key.indexOf('party:') === 0 || key.indexOf('report:') === 0) {
+      return { sort: 'rsort', month: 'pmonth', from: 'pfrom', to: 'pto',
+        q: key.indexOf('report:') === 0 ? 'rq' : 'pq' };
+    }
+    if (key === 'summary') { return { month: 'smonth', from: 'sfrom', to: 'sto', q: 'sq' }; }
+    return {};
+  }
+  K.uiRec = function (key) {
+    if (!K.uiStore[key]) { K.uiStore[key] = {}; }
+    return K.uiStore[key];
+  };
+  /* the scroller the page actually scrolls in */
+  K.uiScroller = function () {
+    var list = document.querySelectorAll('.shell-scroll');
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].scrollHeight > list[i].clientHeight + 2) { return list[i]; }
+    }
+    return null;
+  };
+  K.uiScrollGet = function () {
+    var el = K.uiScroller();
+    return el ? el.scrollTop : (window.pageYOffset || 0);
+  };
+  K.uiScrollSet = function (y) {
+    var el = K.uiScroller();
+    if (el) { el.scrollTop = y; } else { window.scrollTo(0, y); }
+  };
+  /* write what is on screen into the element's record, and the durable half into the data file */
+  K.uiSync = function (opts) {
+    var key = K.uiKey(), map = uiMap(key), rec = K.uiRec(key), dirty = false;
+    Object.keys(map).forEach(function (field) {
+      var val = S[map[field]];
+      if (val === undefined) { val = ''; }
+      if (rec[field] !== val) { rec[field] = val; if (field !== 'q') { dirty = true; } }
+    });
+    if (!opts || opts.scroll !== false) { rec.scroll = K.uiScrollGet(); }
+    /* the file is written only when the man changed the sort or the date filter himself */
+    if (opts && opts.durable) {
+      S.data.settings.ui = S.data.settings.ui || {};
+      var was = S.data.settings.ui[key] || {};
+      var now = { sort: rec.sort, month: rec.month, from: rec.from, to: rec.to };
+      if (was.sort !== now.sort || was.month !== now.month || was.from !== now.from || was.to !== now.to) {
+        S.data.settings.ui[key] = now;
+        K.persist();
+      }
+    }
+    return rec;
+  };
+  /* the values the element had last time it was on screen, put back where the page reads them */
+  K.uiApply = function () {
+    var key = K.uiKey(), map = uiMap(key), rec = K.uiRec(key);
+    /* an element that was never opened starts from the app's defaults, not from whatever the
+       element before it was showing */
+    var DEF = {
+      sort: 'balance', month: 'all', from: '', to: '', q: '',
+      rsort: 'new', pmonth: 'all', pfrom: '', pto: '', pq: '', rq: '',
+      smonth: 'all', sfrom: '', sto: '', sq: '', cq: ''
+    };
+    Object.keys(map).forEach(function (field) {
+      var g = map[field];
+      if (rec[field] !== undefined) { S[g] = rec[field]; }
+      else if (DEF[g] !== undefined) { S[g] = DEF[g]; }
+    });
+    K.uiPendingScroll = Number(rec.scroll) || 0;
+  };
+  /* after the page is drawn, put the list back where the man left it */
+  K.uiRestoreScroll = function () {
+    var y = K.uiPendingScroll || 0;
+    K.uiPendingScroll = 0;
+    if (!y) { return; }
+    var put = function () { K.uiScrollSet(y); };
+    if (window.requestAnimationFrame) { window.requestAnimationFrame(function () { setTimeout(put, 0); }); }
+    else { setTimeout(put, 30); }
+  };
+
   /* 2.69: every page has one logical parent, written down here and nowhere else. Back goes
      there - always the same answer for the same route, no history stack involved, so two
      screens can never bounce off each other. A page opened from more than one place records
@@ -1494,6 +1620,9 @@
       summary: function () { return { v: 'debts' }; },
       /* the reports page is opened from settings, and settings from the bottom bar */
       reports: function () { return { v: 'settings' }; },
+      /* 2.72: the period report had no parent at all, so its chevron and the phone's back
+         button both did nothing */
+      period: function () { return { v: 'reports' }; },
       settings: function () { return { v: S.settingsFrom || 'debts' }; }
     };
   };
@@ -1559,6 +1688,9 @@
 
   K.go = function (view, opts) {
     opts = opts || {};
+    /* 2.72: whatever the element on screen was showing is written down before the page changes,
+       and the element being opened gets its own values back */
+    if (K.uiSync) { K.uiSync(); }
     S.view = view;
     if (opts.tab) { S.tab = opts.tab; }
     if (opts.partyId !== undefined) { S.partyId = opts.partyId; }
@@ -1566,8 +1698,10 @@
     if (opts.archKind !== undefined) { S.archKind = opts.archKind; }
     if (opts.closingId !== undefined) { S.closingId = opts.closingId; }
     if (opts.resetSearch) { S.q = ''; }
+    if (K.uiApply) { K.uiApply(); }
     window.scrollTo(0, 0);
     K.render();
+    if (K.uiRestoreScroll) { K.uiRestoreScroll(); }
     if (opts.noPush) { return; }
     /* 2.69: a back step replaces the entry it leaves, so the history never grows on the way
        back and the browser's own back button cannot walk forward into the page again */
@@ -1840,6 +1974,19 @@
   }
 
   /* ---------- boot ---------- */
+  /* 2.72: the sort and the date filter come back from the file; the searches and the scroll
+     positions do not, because they were never written there */
+  K.uiLoad = function () {
+    var saved = (S.data && S.data.settings && S.data.settings.ui) || {};
+    Object.keys(saved).forEach(function (key) {
+      var r = saved[key] || {};
+      var rec = K.uiRec(key);
+      if (r.sort !== undefined) { rec.sort = r.sort; }
+      if (r.month !== undefined) { rec.month = r.month; }
+      if (r.from !== undefined) { rec.from = r.from; }
+      if (r.to !== undefined) { rec.to = r.to; }
+    });
+  };
   K.boot = function () {
     S.data = K.load();
     S.lang = S.data.settings.lang || 'ar';
@@ -1857,7 +2004,10 @@
       if (test.hide) { S.hide = true; }
       if (test.archive) { S.archive = true; }
     }
+    K.uiLoad();
+    K.uiApply();
     K.render();
+    K.uiRestoreScroll();
     if (window.history && window.history.replaceState) {
       try { window.history.replaceState(K.histState(), ''); } catch (e) { }
     }
@@ -1969,6 +2119,7 @@
       var act = ev.target && ev.target.getAttribute ? ev.target.getAttribute('data-act') : null;
       if (act === 'search') {
         S.q = ev.target.value;
+        K.uiSync({ scroll: false });
         K.xbtn(ev.target.value);
         /* 2.24: the strip above follows every keystroke, not the next full render */
         var tbox = document.getElementById('totals-box');
@@ -1981,6 +2132,7 @@
         if (K.pinnedHeights) { K.pinnedHeights(); }
       } else if (act === 'search-cash') {
         S.cq = ev.target.value;
+        K.uiSync({ scroll: false });
         K.xbtn(ev.target.value);
         var cl = document.getElementById('cash-body');
         if (cl && K.cashRows) { cl.innerHTML = K.cashRows(); }
@@ -1993,6 +2145,7 @@
         if (K.pinnedHeights) { K.pinnedHeights(); }
       } else if (act === 'search-summary') {
         S.sq = ev.target.value;
+        K.uiSync({ scroll: false });
         K.xbtn(ev.target.value);
         var sbox = document.getElementById('sum-totals');
         if (sbox && K.sumTotals) { sbox.innerHTML = K.sumTotals(); }
@@ -2003,6 +2156,7 @@
       } else if (act === 'search-report') {
         /* 2.62: the report page redraws its rows only, so the field keeps the focus */
         S.rq = ev.target.value;
+        K.uiSync({ scroll: false });
         K.xbtn(ev.target.value);
         var rb = document.getElementById('report-body');
         if (rb && K.reportRows) { rb.innerHTML = K.reportRows(K.party(S.reportPid)); }
@@ -2011,6 +2165,7 @@
            the focus and the keyboard stays up */
         S.pq = ev.target.value;
         S.pqLimit = K.STEP;
+        K.uiSync({ scroll: false });
         K.xbtn(ev.target.value);
         var pb = document.getElementById('party-body');
         if (pb && K.partyRows) { pb.innerHTML = K.partyRows(K.party(S.partyId)).html; }
