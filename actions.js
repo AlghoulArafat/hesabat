@@ -1319,20 +1319,74 @@
   };
 
   /* ---------- settings ---------- */
+  /* 2.70: a settings row shows the value; the choice itself lives in a sheet, the shape the time
+     format and the totals filter already used. One helper builds every row of those sheets. */
+  function pickRow(act, v, title, hint, on, icon) {
+    return '<div class="setrow" data-act="' + act + '" data-v="' + v + '">' +
+      '<span class="ic">' + K.ic(icon || 'check', 18) + '</span>' +
+      '<div class="t"><div class="n">' + K.esc(title) + '</div>' +
+      (hint ? '<div class="d">' + K.esc(hint) + '</div>' : '') + '</div>' +
+      (on ? '<span class="v green">' + K.ic('check', 18) + '</span>' : '') + '</div>';
+  }
+  function pickSheet(title, rows) {
+    K.sheet('<h2>' + K.esc(title) + '</h2>' + rows.join('') +
+      '<button class="btn ghost" data-act="sheet-bg">' + K.t('cancel') + '</button>');
+  }
+  A['open-theme'] = function () {
+    var now = S.data.settings.theme || 'auto';
+    pickSheet(K.t('theme'), ['auto', 'light', 'dark'].map(function (v) {
+      return pickRow('set-theme', v, K.t('theme' + v.charAt(0).toUpperCase() + v.slice(1)), '', now === v, 'eye');
+    }));
+  };
+  A['open-lang'] = function () {
+    pickSheet(K.t('language'), [
+      pickRow('set-lang', 'ar', K.t('arabic'), '', S.lang === 'ar', 'file'),
+      pickRow('set-lang', 'en', K.t('english'), '', S.lang === 'en', 'file')
+    ]);
+  };
+  A['open-cur'] = function () {
+    var now = S.data.settings.cur || 'EGP';
+    pickSheet(K.t('defCurrency'), K.CUR.map(function (c) {
+      return pickRow('set-cur', c.code, S.lang === 'ar' ? c.ar : c.en, '', now === c.code, 'bank');
+    }));
+  };
+  A['open-idle'] = function () {
+    var now = Number(S.data.settings.idleMin) || 0;
+    pickSheet(K.t('idleLock'), [
+      pickRow('set-idle', '2', K.minsText(2), '', now === 2, 'clock'),
+      pickRow('set-idle', '5', K.minsText(5), '', now === 5, 'clock'),
+      pickRow('set-idle', '0', K.t('idleOff'), '', now === 0, 'clock')
+    ]);
+  };
+  A['set-idle'] = function (el) {
+    S.data.settings.idleMin = Number(el.getAttribute('data-v')) || 0;
+    K.persist();
+    K.idleReset();
+    K.closeSheet();
+    K.render();
+  };
+  /* 2.70: the totals filter is a switch on the page - on means the balances card follows the
+     search, off means it stays on everything */
+  A['sum-switch'] = function () {
+    S.data.settings.sumCard = K.sumCardFollows() ? 'list' : 'card';
+    K.persist();
+    K.render();
+  };
+
   A['set-lang'] = function (el) {
     S.lang = el.getAttribute('data-v');
     S.data.settings.lang = S.lang;
-    K.persist(); K.render();
+    K.persist(); K.closeSheet(); K.render();
   };
   A['set-theme'] = function (el) {
     var v = el.getAttribute('data-v') || 'auto';
     S.data.settings.theme = v;
-    K.persist(); K.render();
+    K.persist(); K.closeSheet(); K.render();
   };
   A['set-cur'] = function (el) {
     S.data.settings.cur = el.getAttribute('data-v');
     S.ccy = S.data.settings.cur;
-    K.persist(); K.render();
+    K.persist(); K.closeSheet(); K.render();
   };
 
   A['pin-set'] = function () {
@@ -1543,7 +1597,14 @@
   K.onBridge = function (kind, payload) {
     if (kind === 'pdf' || kind === 'file') { S.exporting = false; }
     if (kind === 'backup') {
-      if (payload === 'ok') { K.toast(K.t('backupDone')); }
+      /* 2.70: the settings page says when the last copy was taken, so the moment the phone says
+         the file is saved is the moment that date is written down */
+      if (payload === 'ok') {
+        S.data.settings.lastBackup = Date.now();
+        K.persist();
+        K.toast(K.t('backupDone'));
+        K.render();
+      }
       else if (payload === 'cancel') { K.toast(K.t('backupCancel')); }
       else { K.logErr('backup', payload); K.toast(K.t('exportFailed'), true); }
     } else if (kind === 'restore') {

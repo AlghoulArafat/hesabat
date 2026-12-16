@@ -874,7 +874,7 @@
       (l.amount ? K.kvRow(K.t('amount'), l.amount) : '') +
       (it.date ? K.kvRow(K.t('date'), K.fmtDate(it.date)) : '') +
       (it.note ? K.kvRow(K.t('note'), it.note) : '') +
-      K.kvRow(K.t('trashLeft'), K.t('trashDays') + ' ' + K.trashDaysLeft(t) + ' ' + K.t('trashDay')) + '</div>';
+      K.kvRow(K.t('trashLeft'), K.t('trashDays') + ' ' + K.daysText(K.trashDaysLeft(t))) + '</div>';
     return {
       top: '<button class="circle ghost" data-act="back-trashview">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
         '<div class="who"><div class="txt"><h1>' + K.t('trashPreview') + '</h1>' +
@@ -940,7 +940,7 @@
         '<div class="trtxt"><div class="trn">' + K.esc(l.name) + '</div>' +
         '<div class="trs">' + K.esc(l.sub) + '</div></div>' +
         '<div class="trval">' + (l.amount ? '<div class="tra">' + K.esc(l.amount) + '</div>' : '') +
-        '<div class="tracts"><span class="trdays">' + K.t('trashDays') + ' ' + K.trashDaysLeft(t) + ' ' + K.t('trashDay') + '</span>' +
+        '<div class="tracts"><span class="trdays">' + K.t('trashDays') + ' ' + K.daysText(K.trashDaysLeft(t)) + '</span>' +
         '<button class="trundo" data-act="trash-restore" data-id="' + K.esc(t.id) + '">' + K.t('trashRestore') + '</button></div>' +
         '</div></div>';
     }).join('') + '</div>'
@@ -1119,6 +1119,10 @@
   };
 
   /* ---------------- settings ---------------- */
+  /* 2.70: the page is six groups, the way the owner approved them in the mock-up: a small header,
+     the card of rows under it, and for the backup group one line of its own below the card. Every
+     row has one shape - icon, name, a line under it, the value on the left, then a chevron (or the
+     switch, or the phone). The controls the rows open live in their own sheets. */
   K.views.settings = function () {
     var hasPin = K.N ? (K.N.hasPin() === '1') : false;
     /* 2.42: the row never disappears - when the phone cannot do it, it sits there greyed out
@@ -1128,101 +1132,111 @@
     var bioOn = !!(S.data.settings.bio === true);
     var bioWhy = bioOK ? '' : (K.bioReason ? K.bioReason(bioStatus) : '');
     var idleMin = Number(S.data.settings.idleMin) || 0;
-    var langSeg = '<div class="seg">' +
-      '<button class="' + (S.lang === 'ar' ? 'on' : '') + '" data-act="set-lang" data-v="ar">العربية</button>' +
-      '<button class="' + (S.lang === 'en' ? 'on' : '') + '" data-act="set-lang" data-v="en">English</button></div>';
-    /* 2.37: auto / light / dark - one row, the same segmented control as the language */
     var themeNow = (S.data.settings.theme || 'auto');
-    var themeSeg = '<div class="seg">' +
-      ['auto', 'light', 'dark'].map(function (t) {
-        return '<button class="' + (themeNow === t ? 'on' : '') + '" data-act="set-theme" data-v="' + t + '">' +
-          K.t('theme' + t.charAt(0).toUpperCase() + t.slice(1)) + '</button>';
-      }).join('') + '</div>';
-    var curSeg = '<div class="seg">' + K.CUR.map(function (c) {
-      return '<button class="' + (S.data.settings.cur === c.code ? 'on' : '') + '" data-act="set-cur" data-v="' +
-        c.code + '">' + K.esc(S.lang === 'ar' ? c.ar : c.en) + '</button>';
-    }).join('') + '</div>';
+    var curNow = S.data.settings.cur || 'EGP';
+    var lastBackup = Number(S.data.settings.lastBackup) || 0;
+
+    function row(o) {
+      var tail = '';
+      if (o.sw) {
+        tail = '<span class="sw' + (o.on ? ' on' : '') + '" role="switch" aria-checked="' +
+          (o.on ? 'true' : 'false') + '"><i></i></span>';
+      } else if (o.call) {
+        tail = '<span class="callic">' + K.ic('phone', 16) + '</span>';
+      } else if (o.chev !== false) {
+        tail = '<span class="chev">' + K.ic('back', 15) + '</span>';
+      }
+      return '<div class="setrow' + (o.danger ? ' danger' : '') + (o.off ? ' off' : '') + '"' +
+        (o.act ? ' data-act="' + o.act + '"' : '') + (o.attrs || '') + '>' +
+        '<span class="ic">' + K.ic(o.ic, 17) + '</span>' +
+        '<div class="t"><div class="n">' + o.name + '</div>' +
+        (o.desc ? '<div class="d">' + o.desc + '</div>' : '') + '</div>' +
+        (o.value ? '<span class="v' + (o.num ? ' num' : '') + '">' + o.value + '</span>' : '') +
+        tail + '</div>';
+    }
+    function group(title, rows, foot) {
+      return '<div class="setsec">' + title + '</div>' +
+        '<div class="setcard">' + rows.join('') + '</div>' +
+        (foot ? '<div class="setfoot">' + foot + '</div>' : '');
+    }
+
+    var backupDesc = lastBackup
+      ? K.t('backupLast') + ' <bdi>' + K.esc(K.longDate(lastBackup) + '\u060C ' + K.hhmm(lastBackup)) + '</bdi>'
+      : K.t('backupNever');
+
+    var rowsStore = [
+      row({ ic: 'shop', name: K.t('storeName'), desc: K.t('storeNameDesc'),
+        value: K.esc(K.storeName()), act: 'edit-store' }),
+      row({ ic: 'bank', name: K.t('defCurrency'), desc: K.t('defCurrencyDesc'),
+        value: K.esc(K.curSym(curNow)), act: 'open-cur' })
+    ];
+    var rowsLook = [
+      row({ ic: 'eye', name: K.t('theme'), desc: K.t('themeDesc'),
+        value: K.t('theme' + themeNow.charAt(0).toUpperCase() + themeNow.slice(1)), act: 'open-theme' }),
+      row({ ic: 'file', name: K.t('language'), desc: K.t('langDesc'),
+        value: K.esc(S.lang === 'ar' ? K.t('arabic') : K.t('english')), act: 'open-lang' }),
+      row({ ic: 'clock', name: K.t('timeTitle'), desc: K.t('timeDesc'),
+        value: K.t(K.timeFmt() === 'h12' ? 'time12' : 'time24'), act: 'open-time-fmt' })
+    ];
+    var rowsSec = [
+      row({ ic: 'lock', name: K.t('pinLock'), desc: K.t('pinDesc'),
+        value: K.t(hasPin ? 'pinOn' : 'pinOff'), act: 'pin-set' }),
+      row({ ic: 'finger', name: K.t('bioTitle'), desc: bioOK ? K.t('bioDesc') : K.esc(bioWhy),
+        value: K.t(bioOK ? (bioOn ? 'bioOn' : 'bioOff') : 'bioOff'), act: 'bio-toggle', off: !bioOK })
+    ];
+    if (hasPin) {
+      rowsSec.push(row({ ic: 'clock', name: K.t('idleLock'), desc: K.t('idleDesc'),
+        value: K.esc(idleMin ? K.minsText(idleMin) : K.t('idleOff')), act: 'open-idle' }));
+      /* 2.70: the one dangerous row, last in its group */
+      rowsSec.push(row({ ic: 'x', name: K.t('removePin'), desc: K.t('removePinDesc'),
+        act: 'pin-remove', danger: true }));
+    }
+    var rowsView = [
+      row({ ic: 'filter', name: K.t('sumFilter'), desc: K.t('sumFilterDesc'),
+        sw: true, on: K.sumCardFollows(), act: 'sum-switch' }),
+      row({ ic: 'chart', name: K.t('reports'), desc: K.t('reportsDesc'),
+        act: 'nav', attrs: ' data-view="reports"' })
+    ];
+    var rowsData = [
+      row({ ic: 'cloud', name: K.t('backup'), desc: backupDesc, act: 'backup' }),
+      row({ ic: 'download', name: K.t('restore'), desc: K.t('restoreDesc'), act: 'restore' })
+    ];
+    /* 2.14: no dead buttons - the row only shows where the platform keeps snapshots */
+    if (K.N && K.N.snaps) {
+      rowsData.push(row({ ic: 'undo', name: K.t('restorePrev'), desc: K.t('restorePrevDesc'), act: 'restore-prev' }));
+    }
+    var rowsAbout = [
+      row({ ic: 'check', name: K.t('version'), desc: K.t('versionDesc'),
+        value: K.esc(K.APP.version), chev: false }),
+      '<div class="setrow"><span class="ic">' + K.ic('users', 17) + '</span>' +
+        '<div class="t"><div class="n">' + K.t('developer') + '</div></div>' +
+        '<span class="v" id="dev-name">' + K.esc(S.lang === 'ar' ? K.APP.devAr : K.APP.devEn) + '</span></div>'
+    ];
+    if (K.APP.phone) {
+      rowsAbout.push('<div class="setrow"><span class="ic">' + K.ic('phone', 17) + '</span>' +
+        '<div class="t"><div class="n">' + K.t('mobile') + '</div></div>' +
+        '<span class="v num" id="dev-phone" dir="ltr" data-act="call" data-phone="' + K.esc(K.APP.phone) + '" ' +
+        'style="direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums">' +
+        K.esc(K.APP.phone) + '</span>' +
+        '<span class="callic">' + K.ic('phone', 16) + '</span></div>');
+    }
+    /* the app names itself and credits the man who built it, on the group's own line */
+    var aboutFoot = '<div>' + K.esc(K.t('appName')) + ' \u2014 ' + K.t('aboutText') + '</div>' +
+      '<div style="margin-top:var(--sp-2);font-weight:600">' + K.esc(K.t('developedBy')) +
+      (K.APP.phone ? ' \u00B7 <bdi dir="ltr">' + K.esc(K.APP.phone) + '</bdi>' : '') + '</div>';
 
     /* 2.27: on the web the refresh row comes first, before anything else */
-    var body = (K.APP.web ? '<div class="card"><div class="setrow" data-act="reload-page">' +
-      '<span class="ic">' + K.ic('undo', 18) + '</span>' +
-      '<div class="t"><div class="n">' + K.t('reloadPage') + '</div>' +
-      '<div class="d">' + K.t('reloadPageHint') + '</div></div>' +
-      '<span class="v">' + K.ic('back', 16) + '</span></div></div>' : '') +
-      '<div class="card"><h3>' + K.t('storeName') + '</h3>' +
-      '<div class="setrow" data-act="edit-store">' +
-      '<span class="ic">' + K.ic('shop', 18) + '</span>' +
-      '<div class="t"><div class="n">' + K.esc(K.storeName()) + '</div><div class="d">' + K.t('edit') + '</div></div>' +
-      '<span class="v">' + K.ic('edit', 16) + '</span></div></div>' +
-      '<div class="card"><h3>' + K.t('theme') + '</h3>' + themeSeg + '</div>' +
-      '<div class="card"><h3>' + K.t('language') + ' · ' + K.t('defCurrency') + '</h3>' +
-      langSeg + '<div style="height:10px"></div>' + curSeg +
-      '<div class="hint" style="font-size:var(--fs-1);color:var(--c-text-2);margin-top:8px">' + K.t('defCurrencyHint') + '</div></div>' +
-      '<div class="card"><h3>' + K.t('pinLock') + '</h3>' +
-      '<div class="setrow" data-act="pin-set">' +
-      '<span class="ic">' + K.ic('lock', 18) + '</span>' +
-      '<div class="t"><div class="n">' + K.t(hasPin ? 'changePin' : 'setPin') + '</div>' +
-      '<div class="d">' + K.t(hasPin ? 'pinOn' : 'pinOff') + '</div></div>' +
-      '<span class="v">' + K.ic('back', 16) + '</span></div>' +
-      (hasPin ? '<div class="setrow" data-act="pin-remove">' +
-        '<span class="ic" style="background:var(--c-danger-bg);color:var(--c-danger)">' + K.ic('x', 18) + '</span>' +
-        '<div class="t"><div class="n">' + K.t('removePin') + '</div></div></div>' : '') +
-      '<div class="setrow' + (bioOK ? '' : ' off') + '" data-act="bio-toggle" aria-disabled="' + (bioOK ? 'false' : 'true') + '">' +
-        '<span class="ic">' + K.ic('finger', 18) + '</span>' +
-        '<div class="t"><div class="n">' + K.t('bioTitle') + '</div>' +
-        '<div class="d">' + K.esc(bioOK ? K.t('bioDesc') : bioWhy) + '</div></div>' +
-        '<span class="v">' + (bioOK ? K.t(bioOn ? 'bioOn' : 'bioOff') : K.t('bioOff')) + '</span></div>' +
-      (hasPin ? '<div class="setrow" data-act="idle-cycle">' +
-        '<span class="ic">' + K.ic('clock', 18) + '</span>' +
-        '<div class="t"><div class="n">' + K.t('idleLock') + '</div></div>' +
-        '<span class="v">' + K.t(idleMin ? 'minN' : 'idleOff').replace('{n}', String(idleMin || '')) + '</span></div>' : '') +
-      '</div>' +
-      /* 2.47: what the totals page's calendar is allowed to move */
-      '<div class="card"><h3>' + K.t('sumFilter') + '</h3>' +
-      '<div class="setrow" data-act="open-sum-card">' +
-      '<span class="ic">' + K.ic('cal', 18) + '</span>' +
-      '<div class="t"><div class="n">' + K.t(K.sumCardFollows() ? 'sumCardToo' : 'sumOnlyList') + '</div>' +
-      '<div class="d">' + K.t(K.sumCardFollows() ? 'sumCardTooHint' : 'sumOnlyListHint') + '</div></div>' +
-      '<span class="v">' + K.ic('back', 16) + '</span></div></div>' +
-      /* 2.49: the clock the whole app reads - 24-hour, or AM/PM, one choice for every screen */
-      '<div class="card"><h3>' + K.t('timeTitle') + '</h3>' +
-      '<div class="setrow" data-act="open-time-fmt">' +
-      '<span class="ic">' + K.ic('clock', 18) + '</span>' +
-      '<div class="t"><div class="n">' + K.t(K.timeFmt() === 'h12' ? 'time12' : 'time24') + '</div>' +
-      '<div class="d">' + K.hhmm(Date.now()) + '</div></div>' +
-      '<span class="v">' + K.ic('back', 16) + '</span></div></div>' +
-      '<div class="card"><h3>' + K.t('reports') + '</h3>' +
-      '<div class="setrow" data-act="nav" data-view="reports">' +
-      '<span class="ic">' + K.ic('chart', 18) + '</span>' +
-      '<div class="t"><div class="n">' + K.t('reports') + '</div><div class="d">PDF · Excel</div></div>' +
-      '<span class="v">' + K.ic('back', 16) + '</span></div></div>' +
-      '<div class="card"><h3>' + K.t('backup') + '</h3>' +
+    var body = (K.APP.web
+      ? '<div class="setcard">' + row({ ic: 'undo', name: K.t('reloadPage'),
+          desc: K.t('reloadPageHint'), act: 'reload-page' }) + '</div>'
+      : '') +
       (K.APP.web ? '<div class="hintbox">' + K.ic('cloud', 16) + '<span>' + K.t('webWarn') + '</span></div>' : '') +
-      '<div class="setrow" data-act="backup">' +
-      '<span class="ic">' + K.ic('cloud', 18) + '</span>' +
-      '<div class="t"><div class="n">' + K.t(K.APP.web ? 'backupFile' : 'backupDrive') + '</div>' +
-      '<div class="d">' + K.t(K.APP.web ? 'backupFileHint' : 'backupHint') + '</div></div></div>' +
-      '<div class="setrow" data-act="restore">' +
-      '<span class="ic">' + K.ic('download', 18) + '</span>' +
-      '<div class="t"><div class="n">' + K.t('restore') + '</div></div></div>' +
-      /* 2.14: no dead buttons - the row only shows where the platform keeps snapshots */
-      (K.N && K.N.snaps
-        ? '<div class="setrow" data-act="restore-prev">' +
-          '<span class="ic">' + K.ic('undo', 18) + '</span>' +
-          '<div class="t"><div class="n">' + K.t('restorePrev') + '</div></div></div>'
-        : '') + '</div>' +
-      '<div class="card"><h3>' + K.t('about') + '</h3>' +
-      '<div class="kv"><span class="k">' + K.t('appName') + '</span><span class="v">' + K.t('version') + ' ' + K.esc(K.APP.version) + '</span></div>' +
-      '<div class="kv"><span class="k">' + K.t('developer') + '</span><span class="v" id="dev-name">' +
-      K.esc(S.lang === 'ar' ? K.APP.devAr : K.APP.devEn) + '</span></div>' +
-      (K.APP.phone ?
-        '<div class="kv"><span class="k">' + K.t('mobile') + '</span>' +
-        '<span class="v"><span id="dev-phone" dir="ltr" data-act="call" data-phone="' + K.esc(K.APP.phone) + '" ' +
-        'style="direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;color:var(--c-brand);font-weight:700">' +
-        K.esc(K.APP.phone) + '</span></span></div>' : '') +
-      '<div class="muted" style="font-size:var(--fs-1);margin-top:8px">' + K.t('aboutText') + '</div>' +
-      '<div class="muted" style="font-size:var(--fs-1);margin-top:6px;font-weight:600">' + K.esc(K.t('developedBy')) +
-      (K.APP.phone ? ' \u00B7 <bdi dir="ltr">' + K.esc(K.APP.phone) + '</bdi>' : '') + '</div></div>';
+      group(K.t('grpStore'), rowsStore) +
+      group(K.t('grpLook'), rowsLook) +
+      group(K.t('grpSec'), rowsSec) +
+      group(K.t('grpView'), rowsView) +
+      group(K.t('grpData'), rowsData, K.t('backupFoot')) +
+      group(K.t('grpAbout'), rowsAbout, aboutFoot);
 
     return {
       /* 2.27: the gear leads the header, on the right of the word */

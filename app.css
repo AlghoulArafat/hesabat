@@ -1183,3 +1183,35 @@ html,body,*{scrollbar-width:none;-ms-overflow-style:none}
   .actionbar.selbar button{font-size:11.5px;padding:var(--sp-12) 4px;letter-spacing:-.2px}
   .actionbar.selbar .ghostb{padding:var(--sp-12) 8px}
 }
+
+/* ---------- 2.70: the settings page as six groups ----------
+   The shape the owner approved in the mock-up: a small header, the card of rows under it, and for
+   the backup group one line of its own below the card. Every row is icon, name, a line under it,
+   the value on the left, then a chevron - or the switch, or the phone. No token changed and no
+   other screen reads these rules. */
+.setsec{font-size:var(--fs-1);font-weight:600;color:var(--c-text-6);letter-spacing:.2px;
+  margin:var(--sp-x18) var(--sp-x14) var(--sp-6)}
+.setcard{background:var(--c-surface);border-radius:var(--r-4);box-shadow:var(--sh-1);
+  overflow:hidden;margin-bottom:var(--sp-12)}
+.setcard .setrow{padding:var(--sp-12) var(--sp-x14);border-bottom:1px solid var(--c-line-7)}
+.setcard .setrow:last-child{border-bottom:0}
+.setcard .setrow .ic{width:30px;height:30px;border-radius:var(--r-3);background:var(--c-brand-soft);
+  color:var(--c-brand)}
+.setcard .setrow .ic .svg-ic{width:17px;height:17px}
+.setcard .setrow .t .n{font-size:var(--fs-2);font-weight:600;color:var(--c-text)}
+.setcard .setrow .t .d{font-size:var(--fs-1);color:var(--c-text-6);margin-top:2px;line-height:1.45}
+.setcard .setrow .t .d bdi{white-space:nowrap}
+.setcard .setrow .v{font-size:var(--fs-2);color:var(--c-text-3);white-space:nowrap;flex:0 0 auto}
+.setcard .setrow .v.num{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums;
+  color:var(--c-brand);font-weight:700}
+.setcard .setrow .chev{color:var(--c-text-faint);display:flex;flex:0 0 auto}
+.setcard .setrow .callic{color:var(--c-brand);display:flex;flex:0 0 auto}
+.setcard .setrow.danger .ic{background:var(--c-danger-bg);color:var(--c-danger)}
+.setcard .setrow.danger .t .n{color:var(--c-danger)}
+.setcard .setrow .sw{width:46px;height:28px;border-radius:var(--r-pill);background:var(--c-line-5);
+  position:relative;flex:0 0 auto}
+.setcard .setrow .sw i{position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;
+  border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(16,26,42,.28)}
+.setcard .setrow .sw.on{background:var(--c-brand)}
+.setcard .setrow .sw.on i{inset-inline-start:auto;inset-inline-end:3px}
+.setfoot{font-size:var(--fs-1);color:var(--c-text-6);margin:var(--sp-6) var(--sp-x14) 0;line-height:1.6}
