@@ -130,9 +130,10 @@
     /* 2.69: settings remembers the page it was opened from - its parent is "wherever I was" */
     if (to === 'settings') { S.settingsFrom = S.view; }
     K.closeSheet();
-    /* 2.72: the searches belong to their pages now - leaving one is not a reason to wipe it */
+    /* 2.72: the searches belong to their pages now - leaving one is not a reason to wipe it
+       2.73: and the tap opens the page at its first row, with no scroll restore behind it */
     S.select = false; S.picked = {};
-    K.go(to);
+    K.go(to, { top: true });
   };
   /* every back chevron steps the history back instead of pushing a new screen */
   /* 2.69: one back step for the whole app - close what is open, then the page's logical
@@ -177,16 +178,9 @@
   A['tab'] = function (el) {
     /* 2.23: changing the tab drops the selection - nothing is archived or deleted by it */
     if (S.select) { S.select = false; S.picked = {}; }
-    var to = el.getAttribute('data-v');
-    if (to === S.tab) { return; }
-    /* 2.72: the two lists are two elements - each has its own sort, filter, search and place */
-    K.uiSync();
-    /* 2.25: a short slide that shows which way the tabs moved */
-    S.slide = (to === 'supplier') ? 'fromright' : 'fromleft';
-    S.tab = to;
-    K.uiApply();
-    K.render();
-    K.uiRestoreScroll();
+    /* 2.72: the two lists are two elements - each has its own sort, filter, search and place
+       2.73: and the swipe takes this same path */
+    K.tabTo(el.getAttribute('data-v'));
   };
   A['open-summary'] = function () {
     /* 2.72: the totals page comes back with its own search and date filter */
@@ -957,18 +951,23 @@
       ind.style.width = r.width + 'px';
       ind.style.left = (r.left - tr.left) + 'px';
     }
+    /* 2.73: the archive's two lists keep their own memory too */
+    K.uiSync();
     S.archKind = v;
+    K.uiApply();
     if (S._archBusy) { return; }
     S._archBusy = true;
-    setTimeout(function () { S._archBusy = false; K.render(); }, ind ? 180 : 0);
+    setTimeout(function () { S._archBusy = false; K.render(); K.uiRestoreScroll(); }, ind ? 180 : 0);
   };
   A['open-party-detail'] = function (el) {
-    /* 2.49: every account starts its statement from the first 50 rows and with no date filter */
+    /* 2.72: the account's own search, sort, date filter and place come back with it - the
+       2.49 rule that wiped them on every open is gone */
+    /* 2.73: but the statement still starts from its first 50 rows every time it is opened -
+       the search and the month are the element's, the page window is not */
     S.pqLimit = K.STEP;
-    S.pmonth = 'all'; S.pfrom = ''; S.pto = '';
+    K.uiSync();
     K.closeSheet();
     S.select = false; S.picked = {};
-    S.pq = '';
     /* 2.69: recorded before the screen changes, so back knows which page to return to */
     S.partyFrom = S.view;
     K.go('party', { partyId: el.getAttribute('data-id') });

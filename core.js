@@ -18,7 +18,7 @@
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.72',
+    version: '2.73',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -1580,6 +1580,29 @@
     });
     K.uiPendingScroll = Number(rec.scroll) || 0;
   };
+  /* 2.73: one way to change level. The tab buttons, the swipe and anything else that moves
+     between the two account lists take this, so the memory works from every route. */
+  K.tabTo = function (to) {
+    if (to !== 'customer' && to !== 'supplier') { return false; }
+    if (to === S.tab) { return false; }
+    K.uiSync();
+    S.slide = (to === 'supplier') ? 'fromright' : 'fromleft';
+    S.tab = to;
+    K.uiApply();
+    K.render();
+    K.uiRestoreScroll();
+    return true;
+  };
+  K.archTo = function (kind) {
+    if (kind !== 'debts' && kind !== 'cash') { return false; }
+    if (kind === S.archKind) { return false; }
+    K.uiSync();
+    S.archKind = kind;
+    K.uiApply();
+    K.render();
+    K.uiRestoreScroll();
+    return true;
+  };
   /* after the page is drawn, put the list back where the man left it */
   K.uiRestoreScroll = function () {
     var y = K.uiPendingScroll || 0;
@@ -1699,6 +1722,9 @@
     if (opts.closingId !== undefined) { S.closingId = opts.closingId; }
     if (opts.resetSearch) { S.q = ''; }
     if (K.uiApply) { K.uiApply(); }
+    /* 2.73: a bottom-bar tap opens the page at its first row - the stored place stays stored
+       for the trips inside the pages, it just is not used to draw this one */
+    if (opts.top) { K.uiPendingScroll = 0; }
     window.scrollTo(0, 0);
     K.render();
     if (K.uiRestoreScroll) { K.uiRestoreScroll(); }
@@ -2257,18 +2283,17 @@
       /* 2.12: the archive swipes between its two lists exactly like the debts tabs */
       if (S.view === 'archive') {
         /* 2.33: two lists only - the accounts section was removed in 2.32 */
+        /* 2.73: the swipe takes the same path as the tab, memory and all */
         var archOrder = ['debts', 'cash'];
         var ai = archOrder.indexOf(S.archKind);
         if (ai < 0) { ai = 0; }
-        S.archKind = archOrder[(ai + (dx < 0 ? 1 : archOrder.length - 1)) % archOrder.length];
-        K.render();
+        K.archTo(archOrder[(ai + (dx < 0 ? 1 : archOrder.length - 1)) % archOrder.length]);
         return;
       }
       if (S.view !== 'debts') { return; }
-      S.tab = (S.tab === 'customer') ? 'supplier' : 'customer';
-      S.slide = (S.tab === 'supplier') ? 'fromright' : 'fromleft';
-      S.q = '';
-      K.render();
+      /* 2.73: the swipe used to switch the tab, wipe the search and leave the other list's
+         sort and place behind. It is the same step as the tab button now. */
+      K.tabTo(S.tab === 'customer' ? 'supplier' : 'customer');
     }, { passive: true });
     /* 2.19: a long press on a movement row (account statement or cash book) starts the
        selection with that row already picked; the click that follows the press is swallowed */
