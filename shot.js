@@ -20,9 +20,13 @@
 
   K.shotReady = function () {
     /* 2.48: the statement page too - the image there starts at its header */
-    return S.view === 'debts' || S.view === 'cash' || S.view === 'summary' || S.view === 'party';
+    /* 2.62: every page that carries the camera button - the two books, the totals page, the
+       statement and the account report */
+    return S.view === 'debts' || S.view === 'cash' || S.view === 'summary' ||
+      S.view === 'party' || S.view === 'report';
   };
   K.shotName = function () {
+    if (S.view === 'report') { return 'account-report'; }
     if (S.view === 'party') { return 'statement'; }
     if (S.view === 'summary') { return S.tab === 'customer' ? 'summary-main' : 'summary-sub'; }
     if (S.view === 'cash') { return 'cash'; }
@@ -50,9 +54,10 @@
       }
     }
     var out = document.createDocumentFragment();
-    /* 2.48: on the statement page the image starts at the page's own header - the account name,
-       the line under it (main or sub accounts and the currency). Its buttons stay out. */
-    if (S.view === 'party') {
+    /* 2.62: the image starts at the page's own header on every page, whatever the scroll
+       position is - the store name and the page title, then the card, the search row and the
+       list down to its last row. The header's buttons stay out of the picture. */
+    {
       var tb = document.querySelector('.topbar');
       if (tb) {
         var head = tb.cloneNode(true);

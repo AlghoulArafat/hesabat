@@ -65,10 +65,11 @@
       K.esc(K.t('sortBy') + ': ' + K.t(lbl)) + '">' + K.ic('filter', 18) + '</button>';
   }
   /* 2.25: the selection switch lives outside the search box, at the far right of the row */
+  /* 2.62: one button, two jobs - the first tap starts selecting, the next one picks every row
+     on screen, and the one after it clears them. No word for it anywhere in the row. */
   function selBtn() {
-    return '<button class="circle ghost' + (S.select ? ' on' : '') + '" data-act="' +
-      (S.select ? 'cancel-select' : 'start-select') + '" aria-label="' +
-      K.esc(K.t(S.select ? 'cancelSelect' : 'selectMode')) + '">' + K.ic('check', 18) + '</button>';
+    return '<button class="circle ghost' + (S.select ? ' on' : '') + '" data-act="sel-toggle" aria-label="' +
+      K.esc(K.t('selectMode')) + '">' + K.ic('check', 18) + '</button>';
   }
   function pickMark(id) {
     var on = !!S.picked[id];
@@ -158,16 +159,12 @@
     var isCust = S.tab === 'customer';
     var ids = K.visiblePartyIds();
     return '<h2>' + K.t(isCust ? 'customersCount' : 'suppliersCount') +
-      ' <span>(' + K.filteredParties().length + ')</span></h2>' +
-      (S.select ? selAllBtn(ids) +
-        '<button class="tinybtn" data-act="cancel-select">' + K.t('cancelSelect') + '</button>' : '');
+      ' <span>(' + K.filteredParties().length + ')</span></h2>';
   };
   K.cashSec = function () {
     var cur = K.ccyActive('cash');
     var ids = K.visibleCashIds();
-    return '<h2>' + K.t('txs') + ' (' + K.esc(K.curSym(cur)) + ') <span>(' + ids.length + ')</span></h2>' +
-      (S.select ? selAllBtn(ids) : '') +
-      (S.select ? '<button class="tinybtn" data-act="cancel-select">' + K.t('cancelSelect') + '</button>' : '');
+    return '<h2>' + K.t('txs') + ' (' + K.esc(K.curSym(cur)) + ') <span>(' + ids.length + ')</span></h2>';
   };
 
   K.views.debts = function () {
@@ -195,9 +192,8 @@
       /* 2.46: the long screenshot, beside the filter and the date */
       '<button class="circle ghost" data-act="shot" aria-label="' + K.esc(K.t('shotPage')) + '">' +
         K.ic('camera', 18) + '</button>' +
-      /* 2.22: the preview follows the tab - main accounts on one tab, sub accounts on the other */
-      '<button class="circle ghost" data-act="pdf-balances" data-kind="' + S.tab + '" aria-label="' +
-        K.esc(K.t(isCust ? 'mainAccountsReport' : 'subAccountsReport')) + '">' + K.ic('file', 19) + '</button>' +
+      /* 2.62: the import icon and the preview icon are gone from this row - the + carries the
+         import now (item 8), and the preview was the second document icon (item 4) */
       /* 2.23: a page of its own for the tab - totals per currency, a name search, every movement */
       '<button class="circle ghost" data-act="open-summary" aria-label="' +
         K.esc(K.t('summaryTitle')) + '">' + K.ic('chart', 19) + '</button>' +
@@ -425,12 +421,12 @@
       stateLine +
       (p.phone ? '<div class="lbl" dir="ltr" style="margin-top:8px">' + K.esc(p.phone) + '</div>' : '') +
       '</div><div class="round-acts">' +
-      '<button data-act="pdf-statement" data-pid="' + K.esc(p.id) + '">' + K.ic('file', 19) + '</button>' +
+      '<button data-act="open-report" data-pid="' + K.esc(p.id) + '">' + K.ic('file', 19) + '</button>' +
       '<button data-act="open-party" data-id="' + K.esc(p.id) + '">' + K.ic('edit', 19) + '</button>' +
       '<button data-act="call" data-phone="' + K.esc(p.phone || '') + '">' + K.ic('phone', 19) + '</button>' +
       '</div></div>' +
-      '<div style="margin-top:12px"><button class="btn" style="margin:0" data-act="pdf-statement" data-pid="' +
-      K.esc(p.id) + '">' + K.ic('file', 16) + K.t('viewReport') + '</button></div>' +
+      '<div style="margin-top:12px"><button class="btn" style="margin:0" data-act="open-report" data-pid="' +
+      K.esc(p.id) + '">' + K.ic('chart', 16) + K.t('viewReport') + '</button></div>' +
       (p.note ? '<div class="note">' + K.esc(p.note) + '</div>' : '') +
       '</div>';
 
@@ -441,8 +437,7 @@
         '<div class="who"><div class="txt"><h1>' + K.esc(p.name) + '</h1>' +
         '<span class="sub">' + K.t(p.kind === 'customer' ? 'customers' : 'suppliers') + ' · ' + K.esc(K.curName(cur)) + '</span></div></div>',
       body: '<div class="head-block">' + card + '<div class="sec"><h2>' + K.t('operations') + ' <span>(' +
-        (pq ? rows.shown + ' / ' + rows.total : rows.total) + ')</span></h2>' +
-        (S.select ? '<button class="tinybtn" data-act="cancel-select">' + K.t('cancelSelect') + '</button>' : '') + '</div>' +
+        (pq ? rows.shown + ' / ' + rows.total : rows.total) + ')</span></h2></div>' +
         (entries.length ? '<div class="toolbar">' + selBtn() + '<div class="searchbox">' + K.ic('search', 17) +
           '<input data-act="search-party" type="text" placeholder="' + K.esc(K.t('searchNote')) +
           '" value="' + K.esc(S.pq || '') + '">' +
@@ -468,6 +463,89 @@
   };
 
   /* ---------------- entry detail ---------------- */
+  /* 2.62 (item 3): the report button opens a page of its own for the account - its totals, a
+     search, a sort and the camera, then every movement it holds. */
+  K.reportTotals = function (p) {
+    var sum = { in: 0, out: 0, avail: 0 };
+    if (!p) { return sum; }
+    K.entriesLive(p.id).forEach(function (e) {
+      var a = Number(e.amount) || 0;
+      if (e.type === 'payment') { sum.out += a; } else { sum.in += a; }
+    });
+    sum.avail = sum.in - sum.out;
+    return sum;
+  };
+  K.reportRows = function (p) {
+    if (!p) { return ''; }
+    var cur = p.cur || 'EGP';
+    var q = String(S.rq || '').toLowerCase();
+    var list = K.entriesLive(p.id).slice();
+    if (q) {
+      list = list.filter(function (e) { return String(e.note || '').toLowerCase().indexOf(q) >= 0; });
+    }
+    list.sort(function (a, b) {
+      if (a.date === b.date) { return (a.ts || 0) - (b.ts || 0); }
+      return a.date < b.date ? -1 : 1;
+    });
+    if (S.rsort !== 'old') { list.reverse(); }
+    if (!list.length) {
+      return '<div class="empty"><div class="big">' + K.ic(q ? 'search' : 'list', 26) + '</div><p>' +
+        K.t(q ? 'noResults' : 'noOps') + '</p></div>';
+    }
+    return '<div class="list">' + list.map(function (e) {
+      var pay = e.type === 'payment';
+      var dir = K.t(pay ? 'gave' : 'took');
+      var title = e.note ? (dir + ' - ' + e.note) : dir;
+      return '<div class="op" data-act="open-entry-detail" data-id="' + K.esc(e.id) + '">' +
+        '<div class="mark ' + (pay ? 'out' : 'in') + '">' + K.ic(pay ? 'minus' : 'plus', 18) + '</div>' +
+        '<div class="body"><div class="when"><span class="nm">' + K.esc(title) + '</span></div></div>' +
+        '<div class="val"><div class="a ' + (pay ? 'red' : 'green') + '">' + K.money(e.amount, cur) + '</div></div>' +
+        '<div class="bal"><span class="bt"></span><span class="dt">' + K.esc(K.when(e.date, e.ts)) + '</span></div></div>';
+    }).join('') + '</div>';
+  };
+
+  K.views.report = function () {
+    var p = K.party(S.reportPid);
+    if (!p) { return { top: storeTop(K.t('debtsBook')), body: '', nav: false }; }
+    var cur = p.cur || 'EGP';
+    var sum = K.reportTotals(p);
+    var card = '<div class="totals">' +
+      '<div class="totrow">' +
+      '<div class="tot"><span class="lbl">' + K.t('took') + '</span>' +
+      '<span class="amt green">' + K.money(sum.in, cur) + '</span></div>' +
+      '<div class="divider"></div>' +
+      '<div class="tot"><span class="lbl">' + K.t('gave') + '</span>' +
+      '<span class="amt red">' + K.money(-sum.out, cur) + '</span></div></div>' +
+      '<div class="cashbal"><span class="lbl">' + K.t('available') + '</span>' +
+      '<span class="amt ' + (sum.avail >= 0 ? 'green' : 'red') + '">' + K.money(sum.avail, cur) + '</span></div></div>';
+    var bar = '<div class="toolbar">' +
+      '<div class="searchbox">' + K.ic('search', 17) +
+      '<input data-act="search-report" type="text" placeholder="' + K.esc(K.t('searchNote')) +
+      '" value="' + K.esc(S.rq || '') + '">' +
+      '<button type="button" class="xbtn' + (S.rq ? '' : ' hide') + '" data-act="clear-search-report" aria-label="' +
+      K.esc(K.t('cancel')) + '">\u00D7</button></div>' +
+      '<button class="circle ghost' + (S.rsort === 'old' ? ' on' : '') + '" data-act="sort-report" aria-label="' +
+      K.esc(K.t('sortBy')) + '">' + K.ic('filter', 18) + '</button>' +
+      '<button class="circle ghost" data-act="shot" aria-label="' + K.esc(K.t('shotPage')) + '">' +
+      K.ic('camera', 18) + '</button></div>';
+    var n = K.entriesLive(p.id).length;
+    var sec = '<div class="sec stick" id="sec-row"><h2>' + K.t('operations') +
+      ' <span>(' + n + ')</span></h2></div>';
+    return {
+      top: '<button class="circle ghost" data-act="back-report">' +
+        K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
+        '<div class="who"><div class="txt"><h1>' + K.esc(p.name) + '</h1>' +
+        '<span class="sub">' + K.t(p.kind === 'customer' ? 'customers' : 'suppliers') + ' \u00B7 ' +
+        K.esc(K.curName(cur)) + '</span></div></div>' +
+        '<button class="circle ghost" data-act="pdf-statement" data-pid="' + K.esc(p.id) + '" aria-label="' +
+        K.esc(K.t('savePdf')) + '">' + K.ic('file', 19) + '</button>',
+      body: '<div class="head-block">' + card + bar + sec + '</div>' +
+        '<div id="report-body" class="shell-scroll">' + K.reportRows(p) + '</div>',
+      nav: false,
+      shell: true
+    };
+  };
+
   K.views.entry = function () {
     var e = K.entry(S.entryId);
     if (!e) { return { top: storeTop(K.t('debtsBook')), body: '', nav: false }; }
@@ -603,7 +681,10 @@
       K.esc(K.t('cancel')) + '">×</button></div>' +
       monthChip() +
       '<button class="circle ghost" data-act="shot" aria-label="' + K.esc(K.t('shotPage')) + '">' +
-        K.ic('camera', 18) + '</button>' + '</div>';
+        K.ic('camera', 18) + '</button>' +
+      /* 2.55: import movements out of a picture into the cash book */
+      '<button class="circle ghost" data-act="import-open" data-kind="cash" aria-label="' +
+        K.esc(K.t('importBtn')) + '">' + K.ic('doc', 18) + '</button>' + '</div>';
     toolbar = '<div class="toolbar">' + selBtn() + toolbar.replace('<div class="toolbar">', '');
     var pills = '<div class="pills">' +
       '<button data-act="open-archive" data-kind="cash">' + K.ic('archive', 16) + K.t('archive') + '</button>' +
@@ -692,6 +773,76 @@
     return out;
   }
 
+  /* ---------------- 2.62: the trash ---------------- */
+  K.TRASH_DAYS = 30;
+  /* 2.62: one id per trashed thing, so the restore button always finds its own row */
+  K.trashId = function () {
+    return 't' + Date.now().toString(36) + Math.floor(Math.random() * 100000).toString(36);
+  };
+  K.trashCount = function () { return (S.data && S.data.trash) ? S.data.trash.length : 0; };
+  /* everything older than 30 days goes, on its own, the moment the app opens */
+  K.trashPurge = function (d) {
+    d = d || S.data;
+    if (!d || !Array.isArray(d.trash)) { return 0; }
+    var cut = Date.now() - K.TRASH_DAYS * 86400000;
+    var before = d.trash.length;
+    d.trash = d.trash.filter(function (t) { return t && Number(t.at) > cut; });
+    return before - d.trash.length;
+  };
+  K.trashDaysLeft = function (t) {
+    var left = K.TRASH_DAYS - Math.floor((Date.now() - Number(t.at || 0)) / 86400000);
+    return Math.max(0, Math.min(K.TRASH_DAYS, left));
+  };
+  K.trashLine = function (t) {
+    var cur = (t.item && t.item.cur) || S.data.settings.cur || 'EGP';
+    if (t.kind === 'party') {
+      var p = t.item || {};
+      var n = (t.entries || []).length;
+      /* the balance is the one it had when it went in - its own movements, not the live list */
+      var bal = 0;
+      (t.entries || []).forEach(function (e) {
+        bal += (e.type === 'payment' ? -1 : 1) * (Number(e.amount) || 0);
+      });
+      return { ic: 'users', cls: 'gray', name: p.name || '', amount: K.money(bal, cur),
+        sub: K.t(p.kind === 'supplier' ? 'suppliers' : 'customers') + ' \u00B7 ' + K.t('trashWithOps') + ' (' + n + ')' };
+    }
+    if (t.kind === 'folder') {
+      var cl = t.item || {};
+      return { ic: 'folder', cls: 'gray', name: K.t('trashFolder') + ' ' + K.fmtDate(cl.from) + ' - ' + K.fmtDate(cl.to),
+        amount: '', sub: (cl.count || 0) + ' ' + K.t('closingCount') };
+    }
+    var e = t.item || {};
+    var pay = e.type === 'payment' || e.type === 'expense';
+    return { ic: pay ? 'minus' : 'plus', cls: pay ? 'out' : 'in',
+      name: e.note || K.t(pay ? 'gave' : 'took'),
+      amount: K.money(e.amount, cur),
+      sub: K.t(t.kind === 'cash' ? 'cashBook' : 'debtsBook') + ' \u00B7 ' + K.when(e.date, e.ts) };
+  };
+  K.views.trash = function () {
+    var list = (S.data.trash || []).slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+    var rows = list.length ? '<div class="trlist">' + list.map(function (t) {
+      var l = K.trashLine(t);
+      return '<div class="trrow">' +
+        '<div class="mk-ic ' + l.cls + '">' + K.ic(l.ic, 18) + '</div>' +
+        '<div class="trtxt"><div class="trn">' + K.esc(l.name) + '</div>' +
+        '<div class="trs">' + K.esc(l.sub) + '</div></div>' +
+        '<div class="trval">' + (l.amount ? '<div class="tra">' + K.esc(l.amount) + '</div>' : '') +
+        '<div class="tracts"><span class="trdays">' + K.t('trashDays') + ' ' + K.trashDaysLeft(t) + ' ' + K.t('trashDay') + '</span>' +
+        '<button class="trundo" data-act="trash-restore" data-id="' + K.esc(t.id) + '">' + K.t('trashRestore') + '</button></div>' +
+        '</div></div>';
+    }).join('') + '</div>'
+      : '<div class="empty"><div class="big">' + K.ic('trash', 28) + '</div><p>' + K.t('trashEmpty') + '</p></div>';
+    return {
+      top: '<button class="circle ghost" data-act="back-trash">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
+        '<div class="who"><div class="txt"><h1>' + K.t('trashTitle') + '</h1>' +
+        '<span class="sub">' + list.length + ' ' + K.t('trashItems') + '</span></div></div>',
+      body: '<div class="trhint">' + K.t('trashHint') + '</div>' + rows +
+        '<div class="trhint">' + K.t('trashAuto') + '</div>',
+      nav: false,
+      shell: true
+    };
+  };
+
   K.views.archive = function () {
     /* 2.32: two sections only - archived accounts go to the accounts book, with its movements */
     var kind = S.archKind === 'cash' ? 'cash' : 'debts';
@@ -754,7 +905,10 @@
     return {
       top: '<button class="circle ghost" data-act="back-archive">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
         '<div class="who"><div class="txt"><h1>' + K.t('archive') + '</h1>' +
-        '<span class="sub">' + K.t(kind === 'debts' ? 'debtsBook' : 'cashBook') + '</span></div></div>',
+        '<span class="sub">' + K.t(kind === 'debts' ? 'debtsBook' : 'cashBook') + '</span></div></div>' +
+        /* 2.62: the way into the trash, with the number of what is waiting in it */
+        '<button class="circle ghost trashbtn" data-act="open-trash" aria-label="' + K.esc(K.t('trashTitle')) + '">' +
+        K.ic('trash', 19) + (K.trashCount() ? '<b class="cnt">' + K.trashCount() + '</b>' : '') + '</button>',
       tabs: tabs,
       body: body,
       nav: false,

@@ -142,6 +142,25 @@
     K.goBack('debts');
   };
   A['back-settings'] = function () { K.closeSheet(); K.goBack('settings'); };
+  /* 2.62 (item 3): the report button opens the account's own totals page */
+  A['open-report'] = function (el) {
+    var id = el.getAttribute('data-pid') || el.getAttribute('data-id') || S.partyId;
+    S.rq = '';
+    S.rsort = 'new';
+    S.reportPid = id;
+    K.go('report', { partyId: id });
+  };
+  A['back-report'] = function () { K.go('party', { partyId: S.reportPid }); };
+  A['sort-report'] = function () {
+    S.rsort = (S.rsort === 'old') ? 'new' : 'old';
+    K.render();
+  };
+  A['clear-search-report'] = function () {
+    S.rq = '';
+    K.render();
+    var inp = document.querySelector('input[data-act=search-report]');
+    if (inp) { inp.focus(); }
+  };
   A['back-party'] = function () { K.closeSheet(); K.goBack('party'); };
   A['back-archive'] = function () { K.goBack(S.archKind === 'cash' ? 'cash' : 'debts'); };
   A['back-closing'] = function () { S.archKind = 'cash'; K.goBack('archive'); };
@@ -302,13 +321,12 @@
         '<div class="t"><div class="n">' + K.esc(label) + '</div></div>' +
         (on ? '<span class="v green">' + K.ic('check', 18) + '</span>' : '') + '</div>';
     }
-    var rest = K.months().filter(function (m) { return m !== cur && m !== prev; });
+    /* 2.62: two months only - this one and the one before it. The older months are gone, and
+       the sheet no longer prints «الشهر» a second time over them. */
     var html = '<h2>' + K.t('month') + '</h2>' +
       row('all', K.t('allMonths'), !now.m || now.m === 'all') +
       row(cur, K.t('thisMonth') + ' \u00B7 ' + K.monthLabel(cur), now.m === cur) +
       row(prev, K.t('lastMonth') + ' \u00B7 ' + K.monthLabel(prev), now.m === prev) +
-      (rest.length ? '<div class="sec"><h2>' + K.t('month') + '</h2></div>' +
-        rest.map(function (m) { return row(m, K.monthLabel(m), now.m === m); }).join('') : '') +
       '<div class="sec"><h2>' + K.t('pickRange') + '</h2></div>' +
       '<div>' +
       '<div class="field"><label>' + K.t('rangeFrom') + '</label>' +
@@ -509,6 +527,16 @@
     S.select = true; S.picked = {};
     K.render();
   };
+  /* 2.62: the same button starts the selection, then picks every row on screen, then clears it.
+     "Every row" is what the filter shows right now - the list the count in the section row names. */
+  A['sel-toggle'] = function () {
+    if (!S.select) { S.select = true; S.picked = {}; K.render(); return; }
+    var ids = S.view === 'cash' ? K.visibleCashIds() : K.visiblePartyIds();
+    var all = ids.length > 0 && ids.every(function (id) { return !!S.picked[id]; });
+    S.picked = {};
+    if (!all) { ids.forEach(function (id) { S.picked[id] = 1; }); }
+    K.render();
+  };
   A['cancel-select'] = function () {
     S.select = false; S.picked = {};
     K.render();
@@ -612,6 +640,13 @@
   A['confirm-del-parties'] = function () {
     var ids = Object.keys(S.picked);
     var n = 0;
+    /* 2.62: nothing is thrown away here - the account and its movements go to the trash */
+    S.data.trash = S.data.trash || [];
+    S.data.parties.slice().forEach(function (p) {
+      if (ids.indexOf(p.id) < 0) { return; }
+      S.data.trash.push({ id: K.trashId(), kind: 'party', at: Date.now(), item: p,
+        entries: S.data.entries.filter(function (e) { return e.pid === p.id; }) });
+    });
     S.data.parties = S.data.parties.filter(function (p) {
       if (ids.indexOf(p.id) < 0) { return true; }
       n++;
@@ -637,6 +672,11 @@
   A['confirm-del-entries'] = function () {
     var ids = Object.keys(S.picked);
     var n = 0;
+    S.data.trash = S.data.trash || [];
+    S.data.entries.slice().forEach(function (e) {
+      if (ids.indexOf(e.id) < 0) { return; }
+      S.data.trash.push({ id: K.trashId(), kind: 'entry', at: Date.now(), item: e });
+    });
     S.data.entries = S.data.entries.filter(function (e) {
       if (ids.indexOf(e.id) < 0) { return true; }
       n++;
@@ -661,6 +701,11 @@
   A['confirm-del-cash'] = function () {
     var ids = Object.keys(S.picked);
     var n = 0;
+    S.data.trash = S.data.trash || [];
+    S.data.cash.slice().forEach(function (c) {
+      if (ids.indexOf(c.id) < 0) { return; }
+      S.data.trash.push({ id: K.trashId(), kind: 'cash', at: Date.now(), item: c });
+    });
     S.data.cash = S.data.cash.filter(function (c) {
       if (ids.indexOf(c.id) < 0) { return true; }
       n++;
@@ -704,6 +749,12 @@
   A['confirm-del-folders'] = function () {
     var ids = Object.keys(S.picked);
     var n = 0;
+    S.data.trash = S.data.trash || [];
+    (S.data.closings || []).forEach(function (cl) {
+      if (ids.indexOf(cl.id) < 0) { return; }
+      S.data.trash.push({ id: K.trashId(), kind: 'folder', at: Date.now(), item: cl,
+        cash: S.data.cash.filter(function (c) { return c.closingId === cl.id; }) });
+    });
     S.data.closings = (S.data.closings || []).filter(function (cl) {
       if (ids.indexOf(cl.id) < 0) { return true; }
       n++;
@@ -715,6 +766,36 @@
     K.persist(); K.closeSheet(); K.render();
     K.toast(K.t('foldersDeleted') + ' (' + n + ')');
   };
+  /* ---------------- 2.62: the trash ---------------- */
+  A['open-trash'] = function () { K.go('trash'); };
+  A['back-trash'] = function () { K.goBack('archive'); };
+  /* the restore puts back exactly what was deleted: an account with its movements, a movement
+     in its own book, or a closed folder with the movements it was holding */
+  A['trash-restore'] = function (el) {
+    var id = el.getAttribute('data-id');
+    var list = S.data.trash || [];
+    var i = -1;
+    for (var k = 0; k < list.length; k++) { if (list[k].id === id) { i = k; break; } }
+    if (i < 0) { return; }
+    var t = list[i];
+    if (t.kind === 'party') {
+      var p = t.item || {};
+      if (K.party(p.id)) { K.toast(K.t('trashBad'), true); return; }
+      S.data.parties.push(p);
+      (t.entries || []).forEach(function (e) { S.data.entries.push(e); });
+    } else if (t.kind === 'folder') {
+      S.data.closings.push(t.item);
+      (t.cash || []).forEach(function (c) { S.data.cash.push(c); });
+    } else if (t.kind === 'cash') {
+      S.data.cash.push(t.item);
+    } else {
+      S.data.entries.push(t.item);
+    }
+    list.splice(i, 1);
+    K.persist(); K.render();
+    K.toast(K.t('trashDone'));
+  };
+
   A['archive-selected-entries'] = function () {
     var n = 0;
     Object.keys(S.picked).forEach(function (id) {
@@ -885,7 +966,28 @@
   };
 
   /* ---------- party form ---------- */
+  /* 2.62: the + asks first - a new account, or an account read out of a PDF. Importing onto an
+     account that already exists keeps its own sheet, untouched. */
   A['open-party'] = function (el) {
+    var id = el.getAttribute('data-id');
+    var kind0 = el.getAttribute('data-kind') || S.tab;
+    if (!id) {
+      K.sheet('<h2>' + K.t('addTitle') + '</h2>' +
+        '<div class="formbody">' +
+        '<button class="btn primary addchoice" data-act="open-party-new" data-kind="' + kind0 + '">' +
+          K.ic('plus', 19) + ' ' + K.t('importNewAccount') + '</button>' +
+        '<button class="btn ghost addchoice" data-act="import-open" data-kind="account">' +
+          K.ic('doc', 19) + ' ' + K.t('importTitle') + '</button>' +
+        '</div>');
+      return;
+    }
+    openPartyForm(el);
+  };
+  A['open-party-new'] = function (el) {
+    var k = el.getAttribute('data-kind');
+    openPartyForm({ getAttribute: function (n) { return n === 'data-kind' ? k : null; } });
+  };
+  function openPartyForm(el) {
     var id = el.getAttribute('data-id');
     var p = id ? K.party(id) : null;
     var kind = p ? p.kind : (el.getAttribute('data-kind') || S.tab);
@@ -1432,5 +1534,273 @@
       else if (payload === 'cancel') { K.toast(K.t('backupCancel')); }
       else { K.logErr('file', payload); K.toast(K.t('exportFailed'), true); }
     }
+  };
+
+  /* ---------------- 2.55: import an account out of a picture ----------------
+     The button sits on the accounts pages and on the cash book. On the accounts pages it asks
+     first whether the movements go onto a new account or onto one that already exists; the cash
+     book has nowhere else to put them. The picture is read on the phone (no network, no cost) and
+     the result is a review page: every field editable, every doubtful one marked. */
+  var importTarget = null, importParsed = null;
+
+  function importAsk(kind) {
+    if (kind === 'cash') { importPick({ kind: 'cash', partyId: '' }); return; }
+    var parties = (S.data.parties || []).filter(function (p2) { return !p2.archived && p2.kind === S.tab; });
+    var html = '<h2>' + K.esc(K.t('importTitle')) + '</h2>' +
+      '<div class="formbody"><button class="btn primary" type="button" data-act="import-new">' +
+      K.esc(K.t('importNewAccount')) + '</button>' +
+      (parties.length ? '<div class="impask"><div class="lbl">' + K.esc(K.t('importOnto')) + '</div>' +
+        parties.map(function (p2) {
+          return '<button class="btn ghost imponto" type="button" data-act="import-onto" data-id="' + K.esc(p2.id) + '">' +
+            '<span class="nm">' + K.esc(p2.name) + '</span>' +
+            '<span class="amt">' + K.esc(K.money(K.partyBalance(p2), p2.cur)) + '</span></button>';
+        }).join('') + '</div>' : '') + '</div>';
+    K.sheet(html);
+  }
+
+  A['import-open'] = function (el) {
+    importAsk(el && el.getAttribute ? (el.getAttribute('data-kind') || 'account') : 'account');
+  };
+  A['import-new'] = function () { importPick({ kind: 'account', partyId: '' }); };
+  A['import-onto'] = function (el) { importPick({ kind: 'account', partyId: el.getAttribute('data-id') }); };
+
+  function importPick(target) {
+    importTarget = target;
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'application/pdf';
+    input.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(input);
+    input.addEventListener('change', function () {
+      var f = input.files && input.files[0];
+      if (input.parentNode) { input.parentNode.removeChild(input); }
+      if (!f) { return; }
+      /* 2.59: a PDF is the only thing the import reads now - the picture path is gone */
+      var isPdf = /pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name || '');
+      if (!isPdf) { importFailSheet(K.t('importPdfBad'), '', ''); return; }
+      var fr = new FileReader();
+      fr.onload = function () { importReadPdf(fr.result, target); };
+      fr.readAsArrayBuffer(f);
+      fr.onerror = function () { K.toast(K.t('importFail'), true); };
+    });
+    input.click();
+  }
+
+  /* 2.58: a PDF the other app exports carries real text, so the numbers are read as characters.
+     pdf.js only lays the glyphs out; K.pdfReport turns them into rows. */
+  function pdfLoad() {
+    return new Promise(function (resolve, reject) {
+      if (window.pdfjsLib) { resolve(window.pdfjsLib); return; }
+      var sc = document.createElement('script');
+      sc.src = 'pdf/pdf.min.js';
+      sc.onload = function () {
+        try {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'pdf/pdf.worker.min.js';
+          resolve(window.pdfjsLib);
+        } catch (e) { reject({ step: 'pdf', message: String(e && e.message || e) }); }
+      };
+      sc.onerror = function () { reject({ step: 'pdf', message: 'pdf/pdf.min.js' }); };
+      document.head.appendChild(sc);
+    });
+  }
+
+  function pdfItems(buf) {
+    return pdfLoad().then(function (lib) {
+      return lib.getDocument({ data: new Uint8Array(buf) }).promise;
+    }).then(function (doc) {
+      var items = [], page = 1;
+      function next() {
+        if (page > doc.numPages) { return Promise.resolve(items); }
+        var n = page++;
+        return doc.getPage(n).then(function (pg) { return pg.getTextContent(); }).then(function (tc) {
+          var base = (doc.numPages - n + 1) * 10000;
+          (tc.items || []).forEach(function (it) {
+            if (!it || typeof it.str !== 'string' || !it.str) { return; }
+            items.push({ x: it.transform[4], y: base + it.transform[5], s: it.str, p: n });
+          });
+          return next();
+        });
+      }
+      return next();
+    });
+  }
+
+  /* one sheet for every "I could not read this", with the text that was read when there is any */
+  function importFailSheet(title, detail, raw) {
+    K.closeSheet();
+    var body = '<h2>' + K.esc(title) + '</h2><div class="formbody"><p class="hint" id="imp-err">' +
+      K.esc(detail || '') + '</p>';
+    if (raw) {
+      body += '<p class="hint">' + K.esc(K.t('importRaw')) + '</p>' +
+        '<pre class="impraw" id="imp-raw">' + K.esc(String(raw).slice(0, 500)) + '</pre>';
+    }
+    body += '</div><div class="sheetfoot"><button class="btn primary" type="button" data-act="sheet-bg">' +
+      K.esc(K.t('close')) + '</button></div>';
+    K.sheet(body);
+  }
+
+  function importReadPdf(buf, target) {
+    K.sheet('<h2>' + K.esc(K.t('importReading')) + '</h2>' +
+      '<div class="formbody"><div class="impbar"><div class="fill" id="imp-fill"></div></div>' +
+      '<p class="hint" id="imp-pct">0%</p></div>');
+    var fill = document.getElementById('imp-fill'), pct = document.getElementById('imp-pct');
+    if (fill) { fill.style.width = '35%'; }
+    pdfItems(buf).then(function (items) {
+      if (fill) { fill.style.width = '80%'; }
+      var rep = K.pdfReport(items);
+      var raw = K.pdfLines ? K.pdfLines(items).join('\n') : '';
+      if (!rep.ok) {
+        importFailSheet(K.t('importPdfBad'), rep.why === 'nocols'
+          ? (rep.cols || []).join(' / ') : '', raw);
+        return;
+      }
+      if (!rep.rows.length) {
+        /* no table at all: either a scanned PDF (no text layer) or another layout */
+        importFailSheet(raw.replace(/\s/g, '').length < 40 ? K.t('importPdfScan') : K.t('importPdfBad'), '', raw);
+        return;
+      }
+      importParsed = rep;
+      importParsed.currency = (K.S && K.S.data && K.S.data.settings ? K.S.data.settings.cur : 'EGP');
+      importTarget = target;
+      importReview(rep, target);
+    }, function (e) {
+      K.logErr('import', 'pdf: ' + (e && (e.message || e.step)));
+      importFailSheet(K.t('importPdfBad'), (e && (e.step ? e.step + ': ' : '') + (e.message || '')), '');
+    });
+  }
+
+  function importReview(parsed, target) {
+    var isCash = target.kind === 'cash';
+    function dirLabel(dir) {
+      if (!dir) { return K.t('importPickDir'); }
+      return isCash ? (dir === 'in' ? K.t('income') : K.t('expense'))
+                    : (dir === 'in' ? K.t('took') : K.t('gave'));
+    }
+    var rows = parsed.rows.map(function (r, i) {
+      var label = dirLabel(r.dir);
+      /* 2.60: data-i is what the save reads to find this row's direction. Without it every row
+         fell back to index 0 and the whole import was saved with the first row's type. */
+      return '<div class="improw' + (r.low.length ? ' low' : '') + '" data-i="' + i + '">' +
+        '<button class="btn impdir ' + (r.dir === 'in' ? 'in' : (r.dir === 'out' ? 'out' : 'unset')) +
+        '" type="button" data-act="import-dir" data-i="' + i + '">' +
+        K.esc(label) + '</button>' +
+        '<input class="impnote" data-i="' + i + '" type="text" value="' + K.esc(r.note || '') + '" placeholder="' +
+        K.esc(K.t('note_ph')) + '">' +
+        '<div class="impdatebox">' + K.dateBox('imp-date-' + i, r.date, 'date-pick') + '</div>' +
+        '<input class="impamt" data-i="' + i + '" type="text" inputmode="decimal" value="' +
+        K.esc(r.amount == null ? '' : String(r.amount)) + '">' +
+        (r.low.length ? '<span class="implow" aria-label="' + K.esc(K.t('importLow')) + '">' +
+          K.ic('alert', 14) + '</span>' : '') +
+        '</div>';
+    }).join('');
+    var anyDerived = parsed.rows.some(function (r) { return r.derived; });
+    var sumBanner = '';
+    if (parsed.kind === 'pdf' && parsed.sums) {
+      sumBanner = '<div class="impbanner' + (parsed.verified ? ' ok' : '') + '">' + K.ic(parsed.verified ? 'check' : 'alert', 16) +
+        '<span>' + K.esc(parsed.verified ? K.t('importSumOk') : K.t('importSumBad')) + ': ' +
+        K.esc(K.pdfSumText(parsed)) +
+        (parsed.broken > 0 ? ' · ' + K.esc(parsed.broken + ' ' + K.t('importChainNote')) : '') + '</span></div>';
+    }
+    var nameField = isCash ? '' :
+      '<div class="field' + (parsed.nameLow || !parsed.name ? ' low' : '') + '">' +
+      '<label>' + K.esc(K.t('importName')) + '</label>' +
+      '<input id="imp-name" type="text" value="' + K.esc(parsed.party || '') + '" placeholder="' +
+      K.esc(K.t('importNamePh')) + '"></div>';
+    var banner = anyDerived ? '<div class="impbanner">' + K.ic('alert', 16) +
+      '<span>' + K.esc(K.t('importDerivedBanner')) + '</span></div>' : '';
+    K.sheet('<h2>' + K.esc(K.t('importReview')) + ' (' + parsed.rows.length + ')</h2>' +
+      '<div class="formbody">' + nameField + sumBanner + banner + '<div class="improws">' + rows + '</div></div>' +
+      '<div class="sheetfoot">' +
+      '<button class="btn primary" type="button" data-act="import-save">' + K.esc(K.t('save')) + '</button>' +
+      '<button class="btn ghost" type="button" data-act="sheet-bg">' + K.esc(K.t('cancel')) + '</button>' +
+      '</div>', function () {
+        /* the date boxes open the calendar, so the review sheet keeps the keypad away */
+        var sheet = document.querySelector('.sheet');
+        if (sheet) { sheet.classList.add('padhid'); }
+      });
+  }
+
+  /* the review page can be opened straight from a picture, which is how the tests and the
+     screenshots reach it without a real file dialog */
+  /* read a PDF buffer straight into the review page (the same call the picker makes) */
+  K.importPdf = function (buf, target) { importReadPdf(buf, target || { kind: 'account', partyId: '' }); };
+
+  /* the same review page, opened with a report the PDF reader already built */
+  K.importPreviewReport = function (rep, target) {
+    importTarget = target || { kind: 'account', partyId: '' };
+    importParsed = rep;
+    if (!importParsed.currency) { importParsed.currency = S.data.settings.cur; }
+    importReview(importParsed, importTarget);
+  };
+
+  A['import-dir'] = function (el) {
+    var i = +el.getAttribute('data-i');
+    var row = importParsed && importParsed.rows[i];
+    if (!row) { return; }
+    /* undecided -> in -> out -> in ... : a row the reader could not place asks for a tap first */
+    row.dir = row.dir === '' ? 'in' : (row.dir === 'in' ? 'out' : 'in');
+    var isCash = importTarget && importTarget.kind === 'cash';
+    el.textContent = isCash ? (row.dir === 'in' ? K.t('income') : K.t('expense'))
+                            : (row.dir === 'in' ? K.t('took') : K.t('gave'));
+    el.classList.toggle('in', row.dir === 'in');
+    el.classList.toggle('out', row.dir === 'out');
+    el.classList.toggle('unset', false);
+    var wrap = el.parentNode;
+    if (wrap && row.dir) { wrap.classList.remove('nodir'); }
+  };
+
+  A['import-save'] = function () {
+    if (!importParsed || !importTarget) { return; }
+    var rows = [], missingDir = false, missingDate = false;
+    Array.prototype.forEach.call(document.querySelectorAll('.improw'), function (el) {
+      var i = +el.getAttribute('data-i');
+      var src = importParsed.rows[i] || {};
+      var amtEl = el.querySelector('.impamt');
+      var noteEl = el.querySelector('.impnote');
+      var dateEl = el.querySelector('.impdatebox input');
+      var amount = K.amountOf ? K.amountOf(amtEl ? amtEl.value : '') : parseFloat(String(amtEl ? amtEl.value : '').replace(/,/g, ''));
+      var date = dateEl && K.parseDMY ? K.parseDMY(dateEl.value) : '';
+      if (!(amount > 0)) { return; }
+      /* 2.61: a movement whose date the report did not print is marked, never dropped in silence */
+      if (!date) { missingDate = true; el.classList.add('nodir'); return; }
+      if (!src.dir) { missingDir = true; el.classList.add('nodir'); return; }
+      rows.push({ dir: src.dir, amount: amount, date: date,
+        note: String(noteEl ? noteEl.value : '').trim() });
+    });
+    if (missingDir) { K.toast(K.t('importNeedDir'), true); return; }
+    if (missingDate) { K.toast(K.t('importNeedDate'), true); return; }
+    if (!rows.length) { K.toast(K.t('requiredAmount'), true); return; }
+    var cur = importParsed.currency || S.data.settings.cur;
+    if (importTarget.kind === 'cash') {
+      rows.forEach(function (r) {
+        S.data.cash.push({ id: K.uid(), type: r.dir === 'in' ? 'income' : 'expense',
+          amount: r.amount, date: r.date, note: r.note, ts: Date.now(), cur: cur });
+      });
+    } else {
+      var pid = importTarget.partyId;
+      if (!pid) {
+        var nameEl = document.getElementById('imp-name');
+        var nm = String(nameEl ? nameEl.value : '').trim();
+        /* 2.61: an account needs a name the user chose - the report's header is the business owner,
+           so it is never used, and the import does not invent one either */
+        if (!nm) {
+          if (nameEl && nameEl.parentNode) { nameEl.parentNode.classList.add('low'); }
+          K.toast(K.t('importNameNeed'), true);
+          if (nameEl) { try { nameEl.focus(); } catch (e) { } }
+          return;
+        }
+        pid = K.uid();
+        S.data.parties.push({ id: pid, kind: S.tab, name: nm, phone: '', note: '', cur: cur, created: K.today() });
+      }
+      rows.forEach(function (r) {
+        S.data.entries.push({ id: K.uid(), pid: pid, type: r.dir === 'in' ? 'debt' : 'payment',
+          amount: r.amount, date: r.date, note: r.note, ts: Date.now(), cur: cur });
+      });
+    }
+    K.persist();
+    K.closeSheet();
+    if (importTarget.kind === 'account') { S.partyId = importTarget.partyId || pid; }
+    K.render();
+    K.toast(K.t('importDone'));
   };
 })();

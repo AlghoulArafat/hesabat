@@ -18,7 +18,7 @@
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.54',
+    version: '2.62',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -58,7 +58,7 @@
       addCustomer: 'إضافة حساب رئيسي', addSupplier: 'إضافة حساب فرعي',
       searchCustomers: 'البحث', searchSuppliers: 'البحث',
       operations: 'عمليات', txs: 'المعاملات', customersCount: 'حسابات رئيسية', suppliersCount: 'حسابات فرعية',
-      took: 'وارد', gave: 'صادر', income: 'دخل', expense: 'مصروف',
+      took: 'وارد', gave: 'صادر', income: 'دخل', expense: 'مصروف', available: 'متاح',
       balance: 'الرصيد', note: 'ملاحظة', amount: 'المبلغ', date: 'التاريخ', currency: 'العملة',
       name: 'الاسم', phone: 'الهاتف', storeName: 'اسم النشاط', storeDefault: 'نشاطي',
       today: 'اليوم', yesterday: 'أمس', agoDays: 'منذ {n} أيام', agoDay: 'منذ يوم',
@@ -68,10 +68,34 @@
       hintAddCash: 'اضغط دخل أو مصروف لتسجيل أول حركة',
       noResults: 'لا نتائج', settled: 'مسدد بالكامل', remaining: 'متبقي', diffLbl: 'الفرق',
       newCustomer: 'حساب رئيسي جديد', newSupplier: 'حساب فرعي جديد', editCustomer: 'تعديل بيانات',
+      addTitle: 'إضافة',
+      trashTitle: 'سلة المهملات',
+      trashHint: 'أي حاجة تتشال بتروح هنا وتفضل ٣٠ يوم، وبعدها تتمسح لوحدها.',
+      trashAuto: 'المسح التلقائي بعد ٣٠ يوم من الحذف.', trashEmpty: 'السلة فاضية',
+      trashDays: 'باقي', trashDay: 'يوم', trashRestore: 'رجّع', trashItems: 'محذوف',
+      trashWithOps: 'بيرجع بمعاملاته', trashFolder: 'ملف مقفول', trashDone: 'رجعت تاني',
+      trashBad: 'الحساب ده رجع خلاص',
       newEntry: 'معاملة جديدة', editEntry: 'تعديل المعاملة',
       takeAmount: 'مبلغ وارد', giveAmount: 'مبلغ صادر',
       newIncome: 'دخل جديد', newExpense: 'مصروف جديد',
       save: 'حفظ', cancel: 'إلغاء', delete: 'حذف', edit: 'تعديل', close: 'إغلاق',
+      importBtn: 'استيراد', importTitle: 'استيراد من PDF', importNewAccount: 'حساب جديد',
+      importOnto: 'أو أضف العمليات على حساب موجود', importReading: 'بقرأ الصورة…',
+      importNothing: 'مفيش عمليات واضحة في الصورة', importReview: 'راجع اللي اتقرأ',
+      importLow: 'راجع الرقم', importName: 'اسم الحساب', importDone: 'تم الاستيراد',
+      importFail: 'مش قادر أقرأ الصورة', importDerived: 'المبلغ محسوب من فرق الرصيد',
+      importDerivedBanner: 'المبالغ اللي عليها علامة محسوبة من فرق الرصيد — راجعها قبل الحفظ',
+      importNamePh: 'اكتب اسم الحساب', importPickDir: 'حدد النوع',
+      importNeedDir: 'في عمليات لسه محتاجة تحديد النوع (وارد ولا صادر)',
+      importPdfBad: 'الملف مش بالتنسيق اللي أعرفه',
+      importPdfScan: 'الـPDF ده صور ممسوحة مش نص، فمفيش حاجة تتقرأ منه — اطلب من كناش تصدير التقرير PDF من شاشة التقرير',
+      importWeak: 'القراءة ضعيفة، جرّب صورة أوضح أو اقصص الجزء اللي فيه العمليات',
+      importSumOk: 'المجاميع مطابقة',
+      importSumBad: 'المجاميع مش مطابقة — راجع الأرقام',
+      importChainNote: 'صف رصيده مش متسلسل — راجعه',
+      importNameNeed: 'اكتب اسم الحساب الأول',
+      importNeedDate: 'في صفوف من غير تاريخ — حدد تاريخها الأول',
+      importRaw: 'نص القراءة',
       confirmDelete: 'تأكيد الحذف', confirmDeleteText: 'سيتم حذف هذا السجل نهائيًا. متابعة؟',
       deletePartyText: 'سيتم حذف الحساب وكل عملياته. متابعة؟',
       saved: 'تم الحفظ', deleted: 'تم الحذف', required: 'اكتب الاسم والمبلغ',
@@ -233,7 +257,7 @@
       addCustomer: 'Add main account', addSupplier: 'Add sub account',
       searchCustomers: 'Search', searchSuppliers: 'Search',
       operations: 'Operations', txs: 'Transactions', customersCount: 'Main accounts', suppliersCount: 'Sub accounts',
-      took: 'In', gave: 'Out', income: 'Income', expense: 'Expense',
+      took: 'In', gave: 'Out', income: 'Income', expense: 'Expense', available: 'Available',
       balance: 'Balance', note: 'Note', amount: 'Amount', date: 'Date', currency: 'Currency',
       name: 'Name', phone: 'Phone', storeName: 'Business name', storeDefault: 'My business',
       today: 'Today', yesterday: 'Yesterday', agoDays: '{n} days ago', agoDay: 'Yesterday',
@@ -243,10 +267,34 @@
       hintAddCash: 'Tap Income or Expense to record the first entry',
       noResults: 'No matches', settled: 'Fully settled', remaining: 'Remaining', diffLbl: 'Difference',
       newCustomer: 'New main account', newSupplier: 'New sub account', editCustomer: 'Edit details',
+      addTitle: 'Add',
+      trashTitle: 'Trash',
+      trashHint: 'Anything deleted lands here for 30 days, then it goes on its own.',
+      trashAuto: 'Automatic delete 30 days after deleting.', trashEmpty: 'The trash is empty',
+      trashDays: 'left', trashDay: 'days', trashRestore: 'Restore', trashItems: 'deleted',
+      trashWithOps: 'comes back with its movements', trashFolder: 'Closed folder', trashDone: 'Restored',
+      trashBad: 'That account is back already',
       newEntry: 'New transaction', editEntry: 'Edit transaction',
       takeAmount: 'In amount', giveAmount: 'Out amount',
       newIncome: 'New income', newExpense: 'New expense',
       save: 'Save', cancel: 'Cancel', delete: 'Delete', edit: 'Edit', close: 'Close',
+      importBtn: 'Import', importTitle: 'Import from a PDF', importNewAccount: 'New account',
+      importOnto: 'Or add the movements to an account you already have', importReading: 'Reading the picture…',
+      importNothing: 'No clear movements in that picture', importReview: 'Review what was read',
+      importLow: 'check this', importName: 'Account name', importDone: 'Imported',
+      importFail: 'Could not read the picture', importDerived: 'amount worked out from the balance',
+      importDerivedBanner: 'The marked amounts were worked out from the balance - check them before saving',
+      importNamePh: 'Type the account name', importPickDir: 'pick the type',
+      importNeedDir: 'Some movements still need their type - money in or money out',
+      importPdfBad: 'This file is not the layout I know',
+      importPdfScan: 'This PDF is scanned pictures, not text - export it again from Konnash as a PDF report',
+      importWeak: 'The reading is weak - try a clearer picture or crop the movements',
+      importSumOk: 'The totals match',
+      importSumBad: 'The totals do not match - check the numbers',
+      importChainNote: 'rows whose balance does not chain - check them',
+      importNameNeed: 'Type the account name first',
+      importNeedDate: 'Some rows have no date - pick one first',
+      importRaw: 'What was read',
       confirmDelete: 'Confirm delete', confirmDeleteText: 'This record will be deleted permanently. Continue?',
       deletePartyText: 'The account and all its operations will be deleted. Continue?',
       saved: 'Saved', deleted: 'Deleted', required: 'Enter a name and an amount',
@@ -387,6 +435,8 @@
     report: null, hide: false, sort: 'balance', archive: false, entryId: null,
     ccy: 'EGP', archKind: 'debts', exporting: false, sq: '',
     month: 'all', cq: '', pq: '', select: false, picked: {}, closingId: null, padMem: 0, histDepth: 0,
+    /* 2.62: the account report page keeps its own search and sort, so the book's are untouched */
+    reportPid: null, rq: '', rsort: 'new',
     /* 2.49: how many rows of the statement are drawn so far */
     pqLimit: 50,
     /* 2.49: the statement's own date filter, like the totals page's */
@@ -415,6 +465,8 @@
     eye: '<path d="M2.5 12S6 5.8 12 5.8 21.5 12 21.5 12 18 18.2 12 18.2 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
     /* 2.46: the long screenshot button */
     camera: '<path d="M4 8.4h3.1l1.5-2.2h6.8l1.5 2.2H20a1.5 1.5 0 0 1 1.5 1.5v8.1A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9.9A1.5 1.5 0 0 1 4 8.4z"/><circle cx="12" cy="13.6" r="3.3"/>',
+    alert: '<path d="M12 3.6 21 19.5H3z"/><path d="M12 9.4v4.4"/><circle cx="12" cy="16.6" r=".9" fill="currentColor"/>',
+    import: '<rect x="3" y="4" width="18" height="14" rx="2"/><circle cx="8.6" cy="9.4" r="1.6"/><path d="M4 17l4.6-4.2 3.2 2.9 3-2.6L20 17"/><path d="M12 19.5v3M9.6 21l2.4 2 2.4-2"/>',
     eyeoff: '<path d="M4 4l16 16"/><path d="M9.9 5.9A9.6 9.6 0 0 1 12 5.8c6 0 9.5 6.2 9.5 6.2a16 16 0 0 1-3 3.7"/><path d="M6.4 7.6A16 16 0 0 0 2.5 12S6 18.2 12 18.2c1.4 0 2.6-.3 3.7-.8"/><path d="M10.2 10.3a2.8 2.8 0 0 0 3.7 3.7"/>',
     search: '<circle cx="11" cy="11" r="6.4"/><path d="M20 20l-4.3-4.3"/>',
     filter: '<path d="M4 6.5h16M7 12h10M10 17.5h4"/>',
@@ -943,7 +995,7 @@
 
   /* ---------- data ---------- */
   K.blank = function () {
-    return { v: 3, settings: { lang: 'ar', cur: 'EGP', store: '' }, parties: [], entries: [], cash: [], closings: [] };
+    return { v: 3, settings: { lang: 'ar', cur: 'EGP', store: '' }, parties: [], entries: [], cash: [], closings: [], trash: [] };
   };
   K.normalize = function (d) {
     if (!d || typeof d !== 'object') { return K.blank(); }
@@ -951,6 +1003,8 @@
     d.entries = Array.isArray(d.entries) ? d.entries : [];
     d.cash = Array.isArray(d.cash) ? d.cash : [];
     d.closings = Array.isArray(d.closings) ? d.closings : [];
+    /* 2.62: the trash rides in the same file, and whatever passed 30 days is dropped on open */
+    d.trash = Array.isArray(d.trash) ? d.trash : [];
     d.settings = d.settings || { lang: 'ar', cur: 'EGP', store: '' };
     if (!d.settings.theme) { d.settings.theme = 'auto'; }
     if (!d.settings.cur) { d.settings.cur = 'EGP'; }
@@ -976,7 +1030,11 @@
     var raw = '';
     try { raw = K.N ? K.N.loadData() : ''; } catch (e) { raw = ''; }
     if (raw && raw.length > 1) {
-      try { return K.normalize(JSON.parse(raw)); } catch (e2) { }
+      try {
+        var d = K.normalize(JSON.parse(raw));
+        if (K.trashPurge) { K.trashPurge(d); }
+        return d;
+      } catch (e2) { }
     }
     return K.blank();
   };
@@ -1682,6 +1740,7 @@
       if (K.sheetIsEdit()) { K.confirmDiscard(); } else { K.closeSheet(); }
       return true;
     }
+    if (S.view === 'report') { K.go('party', { partyId: S.reportPid }); return true; }
     if (S.view === 'party' || S.view === 'entry') { K.go('debts'); return true; }
     if (S.view === 'closing') { K.go('archive'); return true; }
     if (S.view === 'archive') { K.go(S.archKind === 'cash' ? 'cash' : 'debts'); return true; }
@@ -1798,6 +1857,12 @@
         if (sb && K.sumList) { sb.innerHTML = K.sumList(); }
         var ss = document.getElementById('sum-sec');
         if (ss && K.sumSec) { ss.innerHTML = K.sumSec(); }
+      } else if (act === 'search-report') {
+        /* 2.62: the report page redraws its rows only, so the field keeps the focus */
+        S.rq = ev.target.value;
+        K.xbtn(ev.target.value);
+        var rb = document.getElementById('report-body');
+        if (rb && K.reportRows) { rb.innerHTML = K.reportRows(K.party(S.reportPid)); }
       } else if (act === 'search-party') {
         /* 2.19: the note search inside an account replaces the rows only, so the field keeps
            the focus and the keyboard stays up */
