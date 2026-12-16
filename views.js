@@ -1213,17 +1213,13 @@
         '<span class="v" id="dev-name">' + K.esc(S.lang === 'ar' ? K.APP.devAr : K.APP.devEn) + '</span></div>'
     ];
     if (K.APP.phone) {
+      /* 2.71: one phone icon on the row, not two - the number is plain text that still dials */
       rowsAbout.push('<div class="setrow"><span class="ic">' + K.ic('phone', 17) + '</span>' +
         '<div class="t"><div class="n">' + K.t('mobile') + '</div></div>' +
-        '<span class="v num" id="dev-phone" dir="ltr" data-act="call" data-phone="' + K.esc(K.APP.phone) + '" ' +
+        '<span class="v" id="dev-phone" dir="ltr" data-act="call" data-phone="' + K.esc(K.APP.phone) + '" ' +
         'style="direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums">' +
-        K.esc(K.APP.phone) + '</span>' +
-        '<span class="callic">' + K.ic('phone', 16) + '</span></div>');
+        K.esc(K.APP.phone) + '</span></div>');
     }
-    /* the app names itself and credits the man who built it, on the group's own line */
-    var aboutFoot = '<div>' + K.esc(K.t('appName')) + ' \u2014 ' + K.t('aboutText') + '</div>' +
-      '<div style="margin-top:var(--sp-2);font-weight:600">' + K.esc(K.t('developedBy')) +
-      (K.APP.phone ? ' \u00B7 <bdi dir="ltr">' + K.esc(K.APP.phone) + '</bdi>' : '') + '</div>';
 
     /* 2.27: on the web the refresh row comes first, before anything else */
     var body = (K.APP.web
@@ -1236,7 +1232,7 @@
       group(K.t('grpSec'), rowsSec) +
       group(K.t('grpView'), rowsView) +
       group(K.t('grpData'), rowsData, K.t('backupFoot')) +
-      group(K.t('grpAbout'), rowsAbout, aboutFoot);
+      group(K.t('grpAbout'), rowsAbout);
 
     return {
       /* 2.27: the gear leads the header, on the right of the word */
