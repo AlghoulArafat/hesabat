@@ -18,7 +18,7 @@
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.64',
+    version: '2.65',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -75,6 +75,8 @@
       trashDays: 'باقي', trashDay: 'يوم', trashRestore: 'رجّع', trashItems: 'محذوف',
       trashWithOps: 'بيرجع بمعاملاته', trashFolder: 'ملف مقفول', trashDone: 'رجعت تاني',
       trashBad: 'الحساب ده رجع خلاص',
+      cashPreview: 'معاينة المعاملة', editTx: 'تعديل المعاملة', delTx: 'حذف المعاملة',
+      trashPreview: 'معاينة المحذوف', trashLeft: 'باقي في السلة', balanceAfter: 'الرصيد بعد العملية', type: 'النوع',
       newEntry: 'معاملة جديدة', editEntry: 'تعديل المعاملة',
       takeAmount: 'مبلغ وارد', giveAmount: 'مبلغ صادر',
       newIncome: 'دخل جديد', newExpense: 'مصروف جديد',
@@ -274,6 +276,8 @@
       trashDays: 'left', trashDay: 'days', trashRestore: 'Restore', trashItems: 'deleted',
       trashWithOps: 'comes back with its movements', trashFolder: 'Closed folder', trashDone: 'Restored',
       trashBad: 'That account is back already',
+      cashPreview: 'Transaction preview', editTx: 'Edit transaction', delTx: 'Delete transaction',
+      trashPreview: 'Deleted item', trashLeft: 'Left in the trash', balanceAfter: 'Balance after', type: 'Type',
       newEntry: 'New transaction', editEntry: 'Edit transaction',
       takeAmount: 'In amount', giveAmount: 'Out amount',
       newIncome: 'New income', newExpense: 'New expense',
@@ -437,6 +441,8 @@
     month: 'all', cq: '', pq: '', select: false, picked: {}, closingId: null, padMem: 0, histDepth: 0,
     /* 2.62: the account report page keeps its own search and sort, so the book's are untouched */
     reportPid: null, rq: '', rsort: 'new',
+    /* 2.65: the two preview pages */
+    cashId: null, trashId: null,
     /* 2.49: how many rows of the statement are drawn so far */
     pqLimit: 50,
     /* 2.49: the statement's own date filter, like the totals page's */

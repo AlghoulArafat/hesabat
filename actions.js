@@ -772,6 +772,17 @@
   };
   /* ---------------- 2.62: the trash ---------------- */
   A['open-trash'] = function () { K.go('trash'); };
+  /* 2.65: the two preview pages - a cash movement, and something sitting in the trash */
+  A['open-cashview'] = function (el) {
+    S.cashId = el.getAttribute('data-id');
+    K.go('cashview');
+  };
+  A['back-cashview'] = function () { K.go('cash'); };
+  A['open-trashitem'] = function (el) {
+    S.trashId = el.getAttribute('data-id');
+    K.go('trashview');
+  };
+  A['back-trashview'] = function () { K.go('trash'); };
   A['back-trash'] = function () { K.goBack('archive'); };
   /* the restore puts back exactly what was deleted: an account with its movements, a movement
      in its own book, or a closed folder with the movements it was holding */

@@ -22,12 +22,17 @@
   }
   /* currency chips: every currency on screen with its own balance, never summed */
   function cashTotalsFor(cur) {
-    if (!S.month || S.month === 'all') { return K.cashTotals()[cur] || { in: 0, out: 0 }; }
+    var q = S.cq || '';
+    /* 2.65: the card follows what the list is showing - a running search narrows the figures,
+       and clearing it puts them back */
+    if ((!S.month || S.month === 'all') && !q) { return K.cashTotals()[cur] || { in: 0, out: 0 }; }
     var t = { in: 0, out: 0 };
     S.data.cash.forEach(function (c) {
       if (K.isArchived(c) || c.closingId) { return; }
       if ((c.cur || 'EGP') !== cur) { return; }
       if (!monthMatches(c.date)) { return; }
+      if (q && !(K.match(c.note, q) || K.match(c.type === 'expense' ? K.t('expense') : K.t('income'), q) ||
+        K.match(c.amount, q))) { return; }
       if (c.type === 'expense') { t.out += Number(c.amount) || 0; } else { t.in += Number(c.amount) || 0; }
     });
     return t;
@@ -655,7 +660,7 @@
     }
     return '<div class="list">' + withBal.map(function (o) {
       var c = o.c, exp = c.type === 'expense';
-      var act = S.select ? 'pick-cash' : 'open-cash';
+      var act = S.select ? 'pick-cash' : 'open-cashview';
       return '<div class="op' + (S.select && S.picked[c.id] ? ' picked' : '') + '" data-act="' + act + '" data-id="' + K.esc(c.id) + '">' +
         (S.select ? pickMark(c.id) : '') +
         '<div class="mark ' + (exp ? 'out' : 'in') + '">' + K.ic(exp ? 'minus' : 'plus', 18) + '</div>' +
@@ -785,6 +790,91 @@
     return out;
   }
 
+  /* 2.65 (item 3): a cash movement opens a preview of its own before any editing, the same
+     shape as a movement inside an account - the amount first, then every detail, then the two
+     buttons. The edit sheet is one tap away and the delete keeps its confirmation. */
+  K.cashById = function (id) {
+    var out = null;
+    S.data.cash.forEach(function (c) { if (c.id === id) { out = c; } });
+    return out;
+  };
+  K.cashRunAfter = function (c) {
+    var cur = c.cur || 'EGP';
+    var list = S.data.cash.filter(function (x) {
+      return !K.isArchived(x) && !x.closingId && (x.cur || 'EGP') === cur;
+    }).sort(function (a, b) {
+      if (a.date === b.date) { return (a.ts || 0) - (b.ts || 0); }
+      return a.date < b.date ? -1 : 1;
+    });
+    var run = 0;
+    for (var i = 0; i < list.length; i++) {
+      run += (list[i].type === 'expense' ? -1 : 1) * (Number(list[i].amount) || 0);
+      if (list[i].id === c.id) { return run; }
+    }
+    return run;
+  };
+  K.kvRow = function (k, v) {
+    return '<div class="kv"><span class="k">' + K.esc(k) + '</span><span class="v">' + K.esc(v) + '</span></div>';
+  };
+
+  K.views.cashview = function () {
+    var c = K.cashById(S.cashId);
+    if (!c) { return { top: storeTop(K.t('cashBook')), body: '', nav: false }; }
+    var cur = c.cur || 'EGP';
+    var exp = c.type === 'expense';
+    var body = '<div class="balance-card" style="text-align:center">' +
+      '<div class="lbl">' + K.esc(K.when(c.date, c.ts)) + '</div>' +
+      '<div class="big ' + (exp ? 'red' : 'green') + '">' + K.money(c.amount, cur) + '</div>' +
+      '<div class="lbl" style="margin-top:6px">' + K.t(exp ? 'expense' : 'income') + '</div></div>' +
+      '<div class="card" style="margin:var(--sp-x10) var(--sp-x14)">' +
+      K.kvRow(K.t('type'), K.t(exp ? 'expense' : 'income')) +
+      K.kvRow(K.t('amount'), K.money(c.amount, cur)) +
+      K.kvRow(K.t('date'), K.fmtDate(c.date)) +
+      K.kvRow(K.t('note'), c.note || '—') +
+      K.kvRow(K.t('cashBook'), K.t('cashBook')) +
+      K.kvRow(K.t('balanceAfter'), K.money(K.cashRunAfter(c), cur)) + '</div>';
+    return {
+      top: '<div class="who"><div class="txt"><h1>' + K.t('cashPreview') + '</h1>' +
+        '<span class="sub">' + K.esc(K.t('cashBook')) + '</span></div></div>' +
+        '<button class="circle ghost" data-act="back-cashview">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>',
+      body: body,
+      nav: false,
+      actionbar: '<div class="actionbar">' +
+        '<button class="pri" data-act="open-cash" data-id="' + K.esc(c.id) + '">' + K.ic('edit', 17) + ' ' + K.t('editTx') + '</button>' +
+        '<button class="neg" data-act="del-cash" data-id="' + K.esc(c.id) + '">' + K.ic('trash', 17) + ' ' + K.t('delTx') + '</button></div>'
+    };
+  };
+
+  /* 2.65 (item 4): a deleted thing opens a preview too - the same details as item 3, with the
+     days it has left in the trash and the one button the trash already offers. */
+  K.views.trashview = function () {
+    var t = null;
+    (S.data.trash || []).forEach(function (x) { if (x.id === S.trashId) { t = x; } });
+    if (!t) { return { top: storeTop(K.t('trashTitle')), body: '', nav: false }; }
+    var l = K.trashLine(t);
+    var it = t.item || {};
+    var body = '<div class="balance-card" style="text-align:center">' +
+      '<div class="lbl">' + K.esc(it.date ? K.when(it.date, it.ts) : '') + '</div>' +
+      '<div class="big ' + (l.cls === 'out' ? 'red' : (l.cls === 'in' ? 'green' : '')) + '">' +
+      K.esc(l.amount || '') + '</div>' +
+      '<div class="lbl" style="margin-top:6px">' + K.esc(l.name) + '</div></div>' +
+      '<div class="card" style="margin:var(--sp-x10) var(--sp-x14)">' +
+      K.kvRow(K.t('type'), l.sub) +
+      (l.amount ? K.kvRow(K.t('amount'), l.amount) : '') +
+      (it.date ? K.kvRow(K.t('date'), K.fmtDate(it.date)) : '') +
+      (it.note ? K.kvRow(K.t('note'), it.note) : '') +
+      K.kvRow(K.t('trashLeft'), K.t('trashDays') + ' ' + K.trashDaysLeft(t) + ' ' + K.t('trashDay')) + '</div>';
+    return {
+      top: '<div class="who"><div class="txt"><h1>' + K.t('trashPreview') + '</h1>' +
+        '<span class="sub">' + K.esc(K.t('trashTitle')) + '</span></div></div>' +
+        '<button class="circle ghost" data-act="back-trashview">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>',
+      body: body,
+      nav: false,
+      actionbar: '<div class="actionbar"><button class="pri" data-act="trash-restore" data-id="' + K.esc(t.id) + '">' +
+        K.ic('archive', 17) + ' ' + K.t('trashRestore') + '</button></div>'
+    };
+  };
+
   /* ---------------- 2.62: the trash ---------------- */
   K.TRASH_DAYS = 30;
   /* 2.62: one id per trashed thing, so the restore button always finds its own row */
@@ -834,7 +924,7 @@
     var list = (S.data.trash || []).slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
     var rows = list.length ? '<div class="trlist">' + list.map(function (t) {
       var l = K.trashLine(t);
-      return '<div class="trrow">' +
+      return '<div class="trrow" data-act="open-trashitem" data-id="' + K.esc(t.id) + '">' +
         '<div class="mk-ic ' + l.cls + '">' + K.ic(l.ic, 18) + '</div>' +
         '<div class="trtxt"><div class="trn">' + K.esc(l.name) + '</div>' +
         '<div class="trs">' + K.esc(l.sub) + '</div></div>' +

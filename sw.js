@@ -6,7 +6,7 @@
    dist/ while it builds, so a file added to the app (shot.js, shot-css.js, pdf-web.js, a font)
    is precached without anyone remembering to list it. The hand-kept list is how the offline
    shell ended up without the long-screenshot files. */
-var CACHE = 'hesabat-web-2.64-1';
+var CACHE = 'hesabat-web-2.65-1';
 var FILES = [
   "./",
   "./index.html",
