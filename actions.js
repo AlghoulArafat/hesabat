@@ -184,14 +184,25 @@
     K.openReport(K.specSummary(S.tab),
       K.fileName(K.t(S.tab === 'customer' ? 'summaryMain' : 'summarySub'), '.pdf'));
   };
+  /* 2.68: the x has to leave the page in the same state typing then deleting does. It used to
+     redraw #sum-body from K.sumBody - an older copy of the list that knows nothing about the
+     summary's month filter and whose rows carry no action - and it never touched the card above
+     it (#sum-totals) or the counter on the section row (#sum-sec). All three now come from the
+     same functions the typing path uses, and the list keeps the place it was scrolled to. */
   A['clear-search-summary'] = function () {
     S.sq = '';
     var box = document.getElementById('sum-body');
-    if (box && K.sumBody) { box.innerHTML = K.sumBody(); }
-    var b = document.querySelector('.searchbox .xbtn');
+    var keep = box ? box.scrollTop : 0;
+    var sbox = document.getElementById('sum-totals');
+    if (sbox && K.sumTotals) { sbox.innerHTML = K.sumTotals(); }
+    if (box && K.sumList) { box.innerHTML = K.sumList(); box.scrollTop = keep; }
+    var ss = document.getElementById('sum-sec');
+    if (ss && K.sumSec) { ss.innerHTML = K.sumSec(); }
+    var b = document.querySelector('[data-act=clear-search-summary]');
     if (b) { b.classList.add('hide'); }
     var inp = document.querySelector('input[data-act=search-summary]');
-    if (inp) { inp.value = ''; }
+    if (inp) { inp.value = ''; inp.focus(); }
+    if (K.pinnedHeights) { K.pinnedHeights(); }
   };
   /* 2.23 (web only): drop the old cache, take the new build */
   A['reload-page'] = function () {
