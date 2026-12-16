@@ -123,14 +123,17 @@
     K.closeSheet();
   };
   A['nav'] = function (el) {
+    var to = el.getAttribute('data-view');
+    /* 2.69: settings remembers the page it was opened from - its parent is "wherever I was" */
+    if (to === 'settings') { S.settingsFrom = S.view; }
     K.closeSheet();
     S.q = ''; S.cq = ''; S.select = false; S.picked = {};
-    K.go(el.getAttribute('data-view'));
+    K.go(to);
   };
   /* every back chevron steps the history back instead of pushing a new screen */
+  /* 2.69: one back step for the whole app - close what is open, then the page's logical
+     parent. No screen change here goes through the browser history. */
   A['back'] = function () {
-    /* 2.19: same order as the Android back button, but a screen change still steps the
-       history back instead of pushing a new entry */
     S.q = ''; S.pq = '';
     if (document.getElementById('discard-layer')) { K.closeDiscard(); return; }
     if (S.select) { S.select = false; S.picked = {}; K.render(); return; }
@@ -139,9 +142,9 @@
       if (K.sheetIsEdit()) { K.confirmDiscard(); } else { K.closeSheet(); }
       return;
     }
-    K.goBack('debts');
+    K.back();
   };
-  A['back-settings'] = function () { K.closeSheet(); K.goBack('settings'); };
+  A['back-settings'] = function () { K.back(); };
   /* 2.62 (item 3): the report button opens the account's own totals page */
   A['open-report'] = function (el) {
     var id = el.getAttribute('data-pid') || el.getAttribute('data-id') || S.partyId;
@@ -150,7 +153,7 @@
     S.reportPid = id;
     K.go('report', { partyId: id });
   };
-  A['back-report'] = function () { K.go('party', { partyId: S.reportPid }); };
+  A['back-report'] = function () { K.back(); };
   A['sort-report'] = function () {
     S.rsort = (S.rsort === 'old') ? 'new' : 'old';
     K.render();
@@ -161,9 +164,9 @@
     var inp = document.querySelector('input[data-act=search-report]');
     if (inp) { inp.focus(); }
   };
-  A['back-party'] = function () { K.closeSheet(); K.goBack('party'); };
-  A['back-archive'] = function () { K.goBack(S.archKind === 'cash' ? 'cash' : 'debts'); };
-  A['back-closing'] = function () { S.archKind = 'cash'; K.goBack('archive'); };
+  A['back-party'] = function () { K.back(); };
+  A['back-archive'] = function () { K.back(); };
+  A['back-closing'] = function () { K.back(); };
 
   A['tab'] = function (el) {
     /* 2.23: changing the tab drops the selection - nothing is archived or deleted by it */
@@ -179,16 +182,16 @@
     S.sq = '';
     K.go('summary');
   };
-  A['back-summary'] = function () { K.goBack('debts'); };
+  A['back-summary'] = function () { K.back(); };
   A['pdf-summary'] = function () {
     K.openReport(K.specSummary(S.tab),
       K.fileName(K.t(S.tab === 'customer' ? 'summaryMain' : 'summarySub'), '.pdf'));
   };
   /* 2.68: the x has to leave the page in the same state typing then deleting does. It used to
-     redraw #sum-body from K.sumBody - an older copy of the list that knows nothing about the
-     summary's month filter and whose rows carry no action - and it never touched the card above
-     it (#sum-totals) or the counter on the section row (#sum-sec). All three now come from the
-     same functions the typing path uses, and the list keeps the place it was scrolled to. */
+     redraw #sum-body from an older copy of the list (K.sumBody, removed in 2.69) that knew nothing
+     about the summary's month filter and whose rows carried no action, and it never touched the
+     card above it (#sum-totals) or the counter on the section row (#sum-sec). All three now come
+     from the same functions the typing path uses, and the list keeps the place it was scrolled to. */
   A['clear-search-summary'] = function () {
     S.sq = '';
     var box = document.getElementById('sum-body');
@@ -785,18 +788,19 @@
   A['open-trash'] = function () { K.go('trash'); };
   /* 2.65: the two preview pages - a cash movement, and something sitting in the trash */
   A['open-cashview'] = function (el) {
+    /* 2.69: the page remembers which of its three homes opened it - the cash book, the
+       archive, or a closed folder inside the archive */
+    S.cashFrom = S.view;
     S.cashId = el.getAttribute('data-id');
     K.go('cashview');
   };
-  /* 2.67: the preview is reached from the cash book and from the archive, so back goes to
-     whichever one opened it - a real history step, the cash book only when there is none */
-  A['back-cashview'] = function () { K.closeSheet(); K.goBack('cash'); };
+  A['back-cashview'] = function () { K.back(); };
   A['open-trashitem'] = function (el) {
     S.trashId = el.getAttribute('data-id');
     K.go('trashview');
   };
-  A['back-trashview'] = function () { K.go('trash'); };
-  A['back-trash'] = function () { K.goBack('archive'); };
+  A['back-trashview'] = function () { K.back(); };
+  A['back-trash'] = function () { K.back(); };
   /* the restore puts back exactly what was deleted: an account with its movements, a movement
      in its own book, or a closed folder with the movements it was holding */
   A['trash-restore'] = function (el) {
@@ -948,12 +952,18 @@
     K.closeSheet();
     S.select = false; S.picked = {};
     S.pq = '';
+    /* 2.69: recorded before the screen changes, so back knows which page to return to */
+    S.partyFrom = S.view;
     K.go('party', { partyId: el.getAttribute('data-id') });
   };
   A['open-entry-detail'] = function (el) {
     var e = K.entry(el.getAttribute('data-id'));
     if (!e) { return; }
     K.closeSheet();
+    /* 2.69: the preview is opened from the account, the summary and the archive - the one
+       that opened it is the one back returns to */
+    S.entryFrom = S.view;
+    S.entryPid = e.pid;
     K.go('entry', { partyId: e.pid, entryId: e.id });
   };
   /* the lock keypad had no handler at all: its buttons were dead */

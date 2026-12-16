@@ -1089,7 +1089,9 @@
         })
         .map(function (x) {
           return {
-            date: x.date, ts: x.ts || 0, id: x.id, act: 'open-cash',
+            /* 2.69: a movement inside a closed folder opens its preview like every other
+               movement, and back returns to the folder it was opened from */
+            date: x.date, ts: x.ts || 0, id: x.id, act: 'open-cashview',
             title: K.t(x.type === 'expense' ? 'expense' : 'income'), sub: x.note || '',
             amount: Number(x.amount) || 0, cur: c, dir: x.type === 'expense' ? 'out' : 'in'
           };
@@ -1233,33 +1235,9 @@
   };
 
   /* ---------------- 2.23: the tab's totals page ---------------- */
-  K.sumBody = function () {
-    var all = S.data.parties.filter(function (p) { return p.kind === S.tab && !p.archived; });
-    var q = String(S.sq || '').toLowerCase();
-    var shown = q ? all.filter(function (p) { return String(p.name).toLowerCase().indexOf(q) >= 0; }) : all;
-    var items = [];
-    shown.forEach(function (p) {
-      K.entriesLive(p.id).forEach(function (e) { items.push({ p: p, e: e }); });
-    });
-    items.sort(function (a, b) {
-      if (a.e.date === b.e.date) { return (b.e.ts || 0) - (a.e.ts || 0); }
-      return a.e.date < b.e.date ? 1 : -1;
-    });
-    var rows = items.map(function (it) {
-      var e = it.e, pay = e.type === 'payment', cur = e.cur || it.p.cur || 'EGP';
-      return '<div class="op"><div class="mark ' + (pay ? 'out' : 'in') + '">' + K.ic(pay ? 'minus' : 'plus', 18) + '</div>' +
-        '<div class="body"><div class="when"><span class="nm">' + K.esc(it.p.name) + '</span></div>' +
-        /* 2.43: the name and the amount share the first line, the date and the hour take
-           the second one - they used to sit beside the name and squeeze it to nothing */
-        '<div class="dt"><span class="tm">' + K.esc(K.when(e.date, e.ts)) + '</span></div>' +
-        (e.note ? '<div class="nt">' + K.esc(e.note) + '</div>' : '') + '</div>' +
-        '<div class="val"><div class="a ' + (pay ? 'red' : 'green') + '">' + K.money(e.amount, cur) + '</div>' +
-        '<div class="t">' + K.t(pay ? 'gave' : 'took') + '</div></div></div>';
-    }).join('');
-    /* 2.44: the section row and the list are built apart - the title stays pinned with the
-       rest of the header and only the rows scroll */
-    return K.sumSec() + K.sumList();
-  };
+  /* 2.69: K.sumBody is gone. It was a second copy of the list that ignored the summary's month
+     filter and whose rows carried no action; the page is K.sumSec() + K.sumList(), and the search
+     box redraws the two of them with the card. */
 
   /* 2.25: the totals of the page follow the search on every keystroke, like the strip */
   /* 2.30: this page is where the totals live - both sections, main and sub, each with one line

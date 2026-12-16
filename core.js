@@ -18,7 +18,7 @@
 
   /* app identity: shown in Settings -> About */
   K.APP = {
-    version: '2.68',
+    version: '2.69',
     /* true in the browser (PWA) build: native-web.js sets window.__HESABAT_WEB */
     web: false,
     devAr: '\u0639\u0631\u0641\u0627\u062A \u0627\u0644\u063A\u0648\u0644',
@@ -443,6 +443,9 @@
     reportPid: null, rq: '', rsort: 'new',
     /* 2.65: the two preview pages */
     cashId: null, trashId: null,
+    /* 2.69: the one thing back needs - which screen opened the page that is on now. It is a
+       single recorded value per page, not a stack, so the same route always ends the same way */
+    partyFrom: null, entryFrom: null, entryPid: null, cashFrom: null, settingsFrom: null,
     /* 2.49: how many rows of the statement are drawn so far */
     pqLimit: 50,
     /* 2.49: the statement's own date filter, like the totals page's */
@@ -1377,14 +1380,55 @@
       S.histDepth = (S.histDepth || 0) + 1;
     } catch (e) { }
   };
-  /* the back chevron inside the app: a real history step when there is one, so the browser
-     history never fills up with screens the user already left */
+  /* 2.69: every page has one logical parent, written down here and nowhere else. Back goes
+     there - always the same answer for the same route, no history stack involved, so two
+     screens can never bounce off each other. A page opened from more than one place records
+     which one opened it (S.entryFrom and friends), and that record is the only thing that
+     decides between the parents. */
+  K.PARENTS = function () {
+    return {
+      party: function () {
+        return S.partyFrom === 'summary' ? { v: 'summary' } :
+          S.partyFrom === 'archive' ? { v: 'archive', archKind: S.archKind } :
+          { v: 'debts' };
+      },
+      entry: function () {
+        if (S.entryFrom === 'summary') { return { v: 'summary' }; }
+        if (S.entryFrom === 'archive') { return { v: 'archive', archKind: 'debts' }; }
+        return { v: 'party', partyId: S.entryPid || S.partyId };
+      },
+      cashview: function () {
+        if (S.cashFrom === 'archive') { return { v: 'archive', archKind: 'cash' }; }
+        if (S.cashFrom === 'closing') { return { v: 'closing', closingId: S.closingId }; }
+        return { v: 'cash' };
+      },
+      trashview: function () { return { v: 'trash' }; },
+      trash: function () { return { v: 'archive', archKind: 'debts' }; },
+      closing: function () { return { v: 'archive', archKind: 'cash' }; },
+      archive: function () { return { v: S.archKind === 'cash' ? 'cash' : 'debts' }; },
+      report: function () { return { v: 'party', partyId: S.reportPid || S.partyId }; },
+      summary: function () { return { v: 'debts' }; },
+      /* the reports page is opened from settings, and settings from the bottom bar */
+      reports: function () { return { v: 'settings' }; },
+      settings: function () { return { v: S.settingsFrom || 'debts' }; }
+    };
+  };
+  /* the one back step in the app: close what is open, then land on the page's parent */
+  K.back = function () {
+    var map = K.PARENTS();
+    var pick = map[S.view];
+    if (!pick) { return false; }
+    var t = pick();
+    K.closeSheet(true);
+    K.go(t.v, {
+      replace: true, tab: t.tab, partyId: t.partyId, entryId: t.entryId,
+      archKind: t.archKind, closingId: t.closingId
+    });
+    return true;
+  };
+  /* kept for callers that only know a fallback name: it now goes through the same table */
   K.goBack = function (fallback) {
-    if (sheetPopTimer) { clearTimeout(sheetPopTimer); sheetPopTimer = null; }
-    if ((S.histDepth || 0) > 0 && window.history && window.history.back) {
-      window.history.back();
-      return;
-    }
+    if (K.back()) { return; }
     var st = {
       v: fallback || 'debts', tab: S.tab, partyId: S.partyId, entryId: S.entryId,
       archKind: S.archKind, closingId: S.closingId
@@ -1418,23 +1462,16 @@
     K.render();
   };
 
-  /* leaving the entry screen for its party screen: the closed sheet's entry and the entry
-     screen's own entry are both ours, so one step over both lands on the party screen and
-     leaves no copy of the entry screen behind for the back arrow to land on */
+  /* leaving the entry screen for its party screen after a save: the screen it lands on is
+     named outright. 2.69 took the history walk out of it - back no longer reads the history,
+     so nothing has to be stepped over, and the browser's own back button goes through K.back
+     like every other step */
   K.backToParty = function (pid) {
-    var stepped = false;
-    if (sheetHist && (S.histDepth || 0) >= 1 && window.history && window.history.go) {
-      if (sheetPopTimer) { clearTimeout(sheetPopTimer); sheetPopTimer = null; }
-      sheetHist = false;
-      try { window.history.go(-2); stepped = true; } catch (e) { stepped = false; }
-    }
-    if (!stepped) { K.closeSheet(); K.go('party', { partyId: pid }); return; }
-    K.closeSheet(true);
-    S.view = 'party'; S.partyId = pid; S.entryId = null;
-    S.select = false; S.picked = {};
-    window.scrollTo(0, 0);
-    K.render();
+    K.closeSheet();
+    K.go('party', { partyId: pid });
   };
+
+
 
   K.go = function (view, opts) {
     opts = opts || {};
@@ -1442,10 +1479,22 @@
     if (opts.tab) { S.tab = opts.tab; }
     if (opts.partyId !== undefined) { S.partyId = opts.partyId; }
     if (opts.entryId !== undefined) { S.entryId = opts.entryId; }
+    if (opts.archKind !== undefined) { S.archKind = opts.archKind; }
+    if (opts.closingId !== undefined) { S.closingId = opts.closingId; }
     if (opts.resetSearch) { S.q = ''; }
     window.scrollTo(0, 0);
     K.render();
-    if (!opts.noPush) { K.pushHistory(); }
+    if (opts.noPush) { return; }
+    /* 2.69: a back step replaces the entry it leaves, so the history never grows on the way
+       back and the browser's own back button cannot walk forward into the page again */
+    if (opts.replace) { K.replaceHistory(); return; }
+    K.pushHistory();
+  };
+  K.replaceHistory = function () {
+    if (!window.history || !window.history.replaceState) { return; }
+    if (sheetPopTimer) { clearTimeout(sheetPopTimer); sheetPopTimer = null; }
+    sheetHist = false;
+    try { window.history.replaceState(K.histState(), ''); } catch (e) { }
   };
 
   var NAV = [
@@ -1797,12 +1846,12 @@
         return;
       }
       S.histDepth = Math.max(0, (S.histDepth || 0) - 1);
-      var st = ev.state;
-      if (!st || !st.v) {
-        if (S.view !== 'debts') { K.applyHist({ v: 'debts', tab: S.tab }); }
-        return;
-      }
-      K.applyHist(st);
+      /* 2.69: the browser's back button does what the chevron does - one step to the page's
+         logical parent - and the entry it landed on is rewritten to that parent, so pressing
+         it again walks out of the app instead of forward into a loop. Root screens are left
+         to the browser, which is how the app is closed. */
+      if (K.PARENTS()[S.view]) { K.back(); }
+      return;
     });
     /* the amount field stays readonly (no system keyboard), but a hardware keyboard types into it */
     document.addEventListener('keydown', function (ev) {
