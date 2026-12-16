@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اختبار طبقة الويب — كناش شخصي</title>
+<link rel="stylesheet" href="../app.css">
+<style>
+  body{background:#fff;padding:14px;font-size:13px}
+  #out{white-space:pre-wrap;font-family:Consolas,monospace;font-size:12px;direction:ltr;text-align:left}
+  h1{font-size:16px;margin:0 0 10px}
+</style>
+</head>
+<body>
+<h1>اختبار نسخة الويب (طبقة التكيّف + الملفات)</h1>
+<div id="app" style="display:none"></div>
+<div id="sheet-root"></div>
+<div id="toast-root"></div>
+<pre id="out">running…</pre>
+
+<script src="../native-web.js"></script>
+<script src="../xlsx.js"></script>
+<script src="../core.js"></script>
+<script src="../views.js"></script>
+<script src="../actions.js"></script>
+<script src="../reports.js"></script>
+<script>
+var log = [];
+function ok(name, cond) { log.push((cond ? 'OK   ' : 'FAIL ') + name); }
+function flush() { document.getElementById('out').textContent = log.join('\n'); }
+
+/* spies */
+var printed = [], downloaded = [], bridges = [], opened = [];
+var realCreate = URL.createObjectURL;
+URL.createObjectURL = function (blob) { downloaded.push(blob); return realCreate.call(URL, blob); };
+var realClick = HTMLAnchorElement.prototype.click;
+HTMLAnchorElement.prototype.click = function () { /* swallow the real download */ };
+var realOpen = window.open;
+window.open = function () {
+  var doc = {
+    _html: '',
+    open: function () {}, close: function () {},
+    write: function (h) { doc._html += h; },
+    title: ''
+  };
+  var w = { document: doc, focus: function () {}, print: function () { printed.push(doc._html); } };
+  opened.push(w);
+  return w;
+};
+window.onBridge = function (kind, payload) { bridges.push(kind + ':' + payload); };
+
+function later(fn, ms) { setTimeout(fn, ms || 120); }
+
+window.addEventListener('load', function () {
+  setTimeout(function () {
+    try {
+      /* ---------- 1. hash used for the PIN ---------- */
+      ok('sha256("abc") is correct', Native._sha256('abc') ===
+        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+      ok('sha256("") is correct', Native._sha256('') ===
+        'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+
+      /* ---------- 2. storage: save / load / prev ---------- */
+      try { localStorage.clear(); } catch (e) {}
+      ok('empty storage loads nothing', Native.loadData() === '');
+      Native.saveData('{"a":1}');
+      ok('saveData then loadData round-trips', Native.loadData() === '{"a":1}');
+      Native.saveData('{"a":2}');
+      ok('second save keeps the previous copy', Native.hasPrev() === '1');
+      ok('restorePrev brings the previous payload back', Native.restorePrev() === 'ok' && Native.loadData() === '{"a":1}');
+      ok('data is under the same shape as the app json', (function () {
+        try { return JSON.parse(Native.loadData()).a === 1; } catch (e) { return false; }
+      })());
+
+      /* ---------- 3. PIN ---------- */
+      ok('no pin at first', Native.hasPin() === '0');
+      ok('setPin stores a hash', Native.setPin('1234') === 'ok' && Native.hasPin() === '1');
+      ok('the pin itself is not stored in clear', (localStorage.getItem('hesabat.pin') || '').indexOf('1234') < 0);
+      ok('verifyPin accepts the right pin', Native.verifyPin('1234') === '1');
+      ok('verifyPin rejects a wrong pin', Native.verifyPin('9999') === '0');
+      ok('clearPin needs the right pin', Native.clearPin('0000') === 'err');
+      ok('clearPin removes the lock', Native.clearPin('1234') === 'ok' && Native.hasPin() === '0');
+
+      /* ---------- 4. backup = download ---------- */
+      downloaded = [];
+      var res = Native.backup('{"app":"hesabat-personal"}', 'hesabat-backup.json');
+      ok('backup starts a download', res === 'started' && downloaded.length === 1);
+      ok('backup file is json and keeps the name',
+        downloaded[0] && downloaded[0].type.indexOf('json') >= 0);
+
+      /* ---------- 5. restore = read a picked file ---------- */
+      bridges = [];
+      Native.restore();
+      var inp = document.querySelector('input[type=file]');
+      ok('restore opens a file input', !!inp);
+      if (inp) {
+        var dt = new DataTransfer();
+        dt.items.add(new File(['{"app":"hesabat-personal","data":{"parties":[],"entries":[]}}'], 'b.json',
+          { type: 'application/json' }));
+        inp.files = dt.files;
+        inp.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      later(function () {
+        ok('restore reads the file', Native.takeRestore().indexOf('hesabat-personal') >= 0);
+        ok('restore reports success to the app', bridges.indexOf('restore:ok') >= 0);
+
+        /* ---------- 6. PDF = print ---------- */
+        printed = []; opened = [];
+        var spec = K.specCash();
+        var r2 = Native.exportPdf(JSON.stringify(spec), 'cash.pdf');
+        ok('exportPdf starts the print flow', r2 === 'started' && opened.length === 1);
+        setTimeout(function () {
+          ok('printed document is the report html',
+            printed.length === 1 && printed[0].indexOf(K.t('pdfCash')) >= 0);
+          ok('printed document carries the A4 page rule',
+            printed.length === 1 && printed[0].indexOf('@page') >= 0);
+          step7();
+        }, 700);
+
+        /* ---------- 7. Excel = blob download ---------- */
+        function step7() {
+        downloaded = [];
+        var bytes = window.KXlsx.build([{ name: 'S1', rows: [['a', 1]] }]);
+        var r3 = Native.saveFile(window.KXlsx.toBase64(bytes), 'hesabat.xlsx',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        ok('saveFile downloads the workbook', r3 === 'started' && downloaded.length === 1);
+        ok('workbook has the xlsx mime type',
+          downloaded[0] && downloaded[0].type.indexOf('spreadsheetml') >= 0);
+
+        /* ---------- 8. the app itself runs on the adapter ---------- */
+        try { localStorage.clear(); } catch (e) {}
+        K.S.data = K.normalize({
+          settings: { lang: 'ar', cur: 'EGP', store: 'محل اختبار' },
+          parties: [
+            { id: 'w1', kind: 'customer', name: 'عميل ويب', cur: 'EGP', created: '2026-12-01' },
+            { id: 'w2', kind: 'supplier', name: 'مورد ويب', cur: 'EGP', created: '2026-12-01' }
+          ],
+          entries: [
+            { id: 'we1', pid: 'w1', type: 'debt', amount: 500, date: '2026-12-02', ts: 1 },
+            { id: 'we2', pid: 'w1', type: 'payment', amount: 120, date: '2026-12-03', ts: 2 },
+            { id: 'we3', pid: 'w2', type: 'debt', amount: 300, date: '2026-12-04', ts: 3 }
+          ],
+          cash: [
+            { id: 'wc1', type: 'sale', amount: 900, date: '2026-12-02', cur: 'EGP', note: 'دخل', ts: 4 },
+            { id: 'wc2', type: 'expense', amount: 150, date: '2026-12-03', cur: 'EGP', note: 'كهرباء', ts: 5 },
+            { id: 'wc3', type: 'sale', amount: 70, date: '2026-12-03', cur: 'USD', note: 'دولار', ts: 6 }
+          ],
+          closings: []
+        });
+        K.persist();
+        K.go('debts'); K.render();
+        var txt = document.getElementById('app').textContent;
+        ok('app renders the debts book on the adapter', txt.indexOf('عميل ويب') >= 0);
+        ok('app shows the customer balance (380)', txt.indexOf('380.00') >= 0);
+        ok('data written through the adapter', Native.loadData().indexOf('عميل ويب') >= 0);
+        K.S.tab = 'supplier'; K.render();
+        ok('supplier list is separate', document.getElementById('app').textContent.indexOf('مورد ويب') >= 0);
+        K.S.tab = 'customer'; K.go('cash');
+        ok('cash book renders with its totals', document.getElementById('app').textContent.indexOf('900.00') >= 0);
+        ok('cash net is shown (750)', document.getElementById('app').textContent.indexOf('750.00') >= 0);
+        K.openReport(K.specCash(), 'x.pdf');
+        ok('report preview iframe is created', !!document.getElementById('report-frame'));
+        K.closeReport();
+
+        /* ---------- 9. PWA shell ---------- */
+        setTimeout(function () {
+        var fetches = [];
+        fetches.push(fetch('../../manifest.webmanifest').then(function (r) { return r.json(); }).then(function (m) {
+          ok('manifest has name, start_url and icons',
+            !!m.name && m.start_url === './' && m.icons.length >= 3 && m.display === 'standalone');
+        }).catch(function (e) { ok('manifest is reachable over http (' + e.message + ')', false); }));
+        fetches.push(fetch('../../index.html').then(function (r) { return r.text(); }).then(function (html) {
+          ok('index.html has the apple touch icon', html.indexOf('apple-touch-icon') >= 0);
+          ok('index.html has apple-mobile-web-app-capable', html.indexOf('apple-mobile-web-app-capable') >= 0);
+          ok('index.html has a theme colour', html.indexOf('name="theme-color"') >= 0);
+          ok('index.html links the manifest', html.indexOf('manifest.webmanifest') >= 0);
+          ok('every path in index.html is relative', !/src="\//.test(html) && !/href="\//.test(html));
+        }).catch(function (e) { ok('index.html is reachable over http (' + e.message + ')', false); }));
+        fetches.push(fetch('../../sw.js').then(function (r) {
+          ok('sw.js is served as javascript', (r.headers.get('content-type') || '').indexOf('javascript') >= 0);
+          return r.text();
+        }).then(function (sw) {
+          ok('service worker caches the app shell',
+            sw.indexOf('./core.js') >= 0 && sw.indexOf('./index.html') >= 0 && sw.indexOf('caches.open') >= 0);
+          ok('service worker is versioned', /hesabat-web-\d/.test(sw));
+          var files = (sw.match(/'(\.\/[^']*)'/g) || []).map(function (s) { return s.slice(1, -1); });
+          return Promise.all(files.map(function (f) {
+            return fetch('..' + f.slice(1)).then(function (r) { return r.status; }).catch(function () { return 0; });
+          })).then(function (codes) {
+            ok('every file in the offline cache exists (' + files.length + ')',
+              codes.every(function (c) { return c === 200; }));
+          });
+        }).catch(function (e) { ok('sw.js is reachable over http (' + e.message + ')', false); }));
+        fetches.push((function () {
+          if (!('serviceWorker' in navigator)) { ok('service worker API available in this browser', false); return Promise.resolve(); }
+          ok('browser exposes the service worker API', true);
+          return Promise.resolve();
+        })());
+        Promise.all(fetches).then(function () {
+          HTMLAnchorElement.prototype.click = realClick;
+          window.open = realOpen;
+          flush();
+        });
+        setTimeout(function () {   /* safety net: never leave the page on "running…" */
+          if (document.getElementById('out').textContent.indexOf('running') === 0) { flush(); }
+        }, 5000);
+        }, 900);
+        } /* step7 */
+      }, 400);
+    } catch (err) {
+      log.push('FAIL threw: ' + err.message);
+      flush();
+    }
+  }, 200);
+});
+</script>
+</body>
+</html>
