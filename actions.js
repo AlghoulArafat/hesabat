@@ -777,7 +777,9 @@
     S.cashId = el.getAttribute('data-id');
     K.go('cashview');
   };
-  A['back-cashview'] = function () { K.go('cash'); };
+  /* 2.67: the preview is reached from the cash book and from the archive, so back goes to
+     whichever one opened it - a real history step, the cash book only when there is none */
+  A['back-cashview'] = function () { K.closeSheet(); K.goBack('cash'); };
   A['open-trashitem'] = function (el) {
     S.trashId = el.getAttribute('data-id');
     K.go('trashview');

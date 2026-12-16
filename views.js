@@ -589,9 +589,10 @@
       '</div>' +
       '<div class="hint muted center" style="font-size:var(--fs-1)">' + K.t('editHint') + '</div>';
     return {
-      top: '<div class="who"><div class="txt"><h1>' + K.esc(p ? p.name : '') + '</h1>' +
-        '<span class="sub">' + K.esc(pay ? K.t('gave') : K.t('took')) + '</span></div></div>' +
-        '<button class="circle ghost" data-act="back-party">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>',
+      /* 2.67: the button leads the bar - in rtl the first child takes the right edge */
+      top: '<button class="circle ghost" data-act="back-party">' + K.ic(S.lang === 'ar' ? 'backLtr' : 'back', 19) + '</button>' +
+        '<div class="who"><div class="txt"><h1>' + K.esc(p ? p.name : '') + '</h1>' +
+        '<span class="sub">' + K.esc(pay ? K.t('gave') : K.t('took')) + '</span></div></div>',
       body: body,
       nav: false,
       actionbar: '<div class="actionbar three">' +
@@ -750,7 +751,9 @@
       S.data.cash.forEach(function (c) {
         if (!K.isArchived(c) || c.closingId) { return; }
         out.push({
-          date: c.date, ts: c.ts || 0, id: c.id, act: 'open-cash',
+          /* 2.67: an archived cash movement opens its preview, the same as an archived
+             account movement opens the entry preview - not the edit sheet */
+          date: c.date, ts: c.ts || 0, id: c.id, act: 'open-cashview',
           title: c.type === 'expense' ? K.t('expense') : K.t('income'), sub: c.note || '',
           amount: Number(c.amount) || 0, cur: c.cur || 'EGP', dir: c.type === 'expense' ? 'out' : 'in'
         });
@@ -1287,7 +1290,9 @@
     });
     var rows = items.map(function (it) {
       var e = it.e, pay = e.type === 'payment', cur = e.cur || it.p.cur || 'EGP';
-      return '<div class="op"><div class="mark ' + (pay ? 'out' : 'in') + '">' + K.ic(pay ? 'minus' : 'plus', 18) + '</div>' +
+      /* 2.67: the row opens the entry preview, the way the same movement does inside the account */
+      return '<div class="op" data-act="open-entry-detail" data-id="' + K.esc(e.id) + '">' +
+        '<div class="mark ' + (pay ? 'out' : 'in') + '">' + K.ic(pay ? 'minus' : 'plus', 18) + '</div>' +
         '<div class="body"><div class="when"><span class="nm">' + K.esc(it.p.name) + '</span></div>' +
         '<div class="dt"><span class="tm">' + K.esc(K.when(e.date, e.ts)) + '</span></div>' +
         (e.note ? '<div class="nt">' + K.esc(e.note) + '</div>' : '') + '</div>' +
