@@ -2,11 +2,17 @@
    Bump CACHE when any file below changes. Paths are relative so the app works
    from any sub-path (GitHub Pages project site, a folder, the domain root).
 
+   2.73-2: activate only clears this app's own caches (hesabat-web-*). Another app on the
+   same host keeps its offline cache; the app version itself stays 2.73.
+
    2.46: FILES is no longer written by hand. web/build-web.sh fills it from what is really in
    dist/ while it builds, so a file added to the app (shot.js, shot-css.js, pdf-web.js, a font)
    is precached without anyone remembering to list it. The hand-kept list is how the offline
    shell ended up without the long-screenshot files. */
-var CACHE = 'hesabat-web-2.73-1';
+var CACHE = 'hesabat-web-2.73-2';
+/* 2.73-2: the name every cache of this app starts with. Cache Storage is per origin,
+   not per scope, so /masmo3/ on the same host keeps its own cache next to ours. */
+var PREFIX = 'hesabat-web-';
 var FILES = [
   "./",
   "./index.html",
@@ -44,8 +50,13 @@ self.addEventListener('install', function (e) {
 self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
+      /* 2.73-2: delete only caches of THIS app (PREFIX), never every other cache on the
+         origin. The old version removed any cache whose name was not CACHE, which wiped
+         the offline copy of another app served from the same host (/masmo3/). */
       return Promise.all(keys.map(function (k) {
-        return k === CACHE ? null : caches.delete(k);
+        if (k === CACHE) { return null; }
+        if (k.indexOf(PREFIX) !== 0) { return null; }
+        return caches.delete(k);
       }));
     }).then(function () { return self.clients.claim(); })
   );
